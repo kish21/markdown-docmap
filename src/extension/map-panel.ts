@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { buildPrompt, docFacts } from "../core/agent/prompts";
+import { localDate } from "../core/authoring/templates";
 import { debounceForBytes, INTERNAL_LIMITS, INTERNAL_TIMINGS } from "../core/config/config";
 import { analyze, frontMatter, openTasks } from "../core/insights/analyze";
 import { docItems, sectionBadges } from "../core/insights/items";
@@ -443,6 +444,9 @@ export class MapPanel {
       }
       case "markRead":
         this.markRead();
+        return;
+      case "sendReview":
+        await this.sendReview();
         return;
       case "copy":
         await vscode.env.clipboard.writeText(message.text);
@@ -1019,7 +1023,7 @@ export class MapPanel {
     });
     if (!who?.trim()) return;
     const text = this.document.getText();
-    const next = withSignoff(text, who.trim(), new Date().toISOString().slice(0, 10));
+    const next = withSignoff(text, who.trim(), localDate());
     const edit = new vscode.WorkspaceEdit();
     edit.replace(
       this.document.uri,

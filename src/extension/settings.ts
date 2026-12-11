@@ -30,8 +30,18 @@ export function readConfig(): DocmapConfig {
     liveBrowser: s.get("liveBrowser"),
     skipFolders: s.get("skipFolders"),
     includeFolders: s.get("includeFolders"),
+    projectAudience: s.get("projectAudience"),
   });
 }
+
+/**
+ * Shared exclude glob for `vscode.workspace.findFiles` when discovering Markdown docs.
+ * Matches `SKIPPED` in `src/core/insights/inbox.ts` and `EXCLUDE_GLOB` in `repo-facts.ts` so VS Code
+ * skips dependency, build, and cache folders at the filesystem-crawler level instead of crawling them
+ * and discarding results afterwards.
+ */
+export const DOC_EXCLUDE_GLOB =
+  "**/{node_modules,.git,.venv,venv,dist,out,build,target,vendor,.vscode-test,.claude/worktrees,.next,coverage,__pycache__,tmp,.tmp,.cache,.turbo,.parcel-cache,.pytest_cache,.mypy_cache,.ruff_cache}/**";
 
 /** #44: whether a file is left out of every doc list (tool dot-folders, build output, the reader's own rules). */
 export function leftOut(uri: vscode.Uri, config: DocmapConfig = readConfig()): boolean {

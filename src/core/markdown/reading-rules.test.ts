@@ -15,7 +15,7 @@ const MAX_GROWTH = 3;
 function growth(run: (n: number) => void, size: number): number {
   const best = (n: number) =>
     Math.min(
-      ...[0, 1].map(() => {
+      ...[0, 1, 2].map(() => {
         const started = performance.now();
         run(n);
         return performance.now() - started;
@@ -305,7 +305,7 @@ describe("footnotes", () => {
       for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) sink = (sink + (i ^ j)) | 0;
     };
     quadratic(2_000); // warm up JIT before measuring growth ratio
-    expect(growth(quadratic, 6_000)).toBeGreaterThan(MAX_GROWTH);
+    expect(growth(quadratic, 8_000)).toBeGreaterThan(MAX_GROWTH);
     expect(sink).not.toBe(0.5); // keeps the loop from being optimised away
   });
 

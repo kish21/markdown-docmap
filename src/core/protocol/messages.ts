@@ -220,6 +220,8 @@ export type WebviewToHost =
   | { readonly type: "unhighlight"; readonly id: string }
   /** 2.0: the reader has read the changes — forget them. */
   | { readonly type: "markRead" }
+  /** Send pending section review marks and inline comments to the user's AI agent. */
+  | { readonly type: "sendReview" }
   /** 2.0: copy this code block's text (the host writes the clipboard; a webview cannot always). */
   | { readonly type: "copy"; readonly text: string }
   /** 3.0: the reader opened a block's trust menu (verify, mark wrong, ask my agent) — `block` is its data-block. */
@@ -341,6 +343,7 @@ export function isWebviewToHost(v: unknown): v is WebviewToHost {
     case "renderAnyway":
     case "openInBrowser":
     case "markRead":
+    case "sendReview":
     case "redlineMenu":
     case "redlineOff":
     case "redlineSideBySide":

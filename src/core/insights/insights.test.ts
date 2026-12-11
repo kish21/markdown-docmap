@@ -169,6 +169,12 @@ describe("tool folders left out of every doc list (#44)", () => {
     expect(isLeftOut("docs/plan.md", defaults)).toBe(false);
     expect(isLeftOut("docs\\plan.md", defaults)).toBe(false);
   });
+  it("keeps Cursor rule files under .cursor/rules/ while still hiding other dot-folders", () => {
+    expect(isLeftOut(".cursor/rules/agents.mdc", defaults)).toBe(false);
+    expect(isLeftOut(".cursor/rules/style.md", defaults)).toBe(false);
+    expect(isLeftOut(".cursor/cache/state.md", defaults)).toBe(true);
+    expect(isLeftOut(".cursor/rules/agents.mdc", { skip: [".cursor"], include: [".github"] })).toBe(true);
+  });
   it("follows the reader's skip and include settings", () => {
     const rules = { skip: ["archive", "docs/old"], include: [".github", ".claude"] };
     expect(isLeftOut("archive/2019.md", rules)).toBe(true);

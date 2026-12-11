@@ -24,6 +24,7 @@ export type PromptId =
   | "buildFromDoc"
   | "checkDesign"
   | "fillDoc"
+  | "interviewDraft"
   | "brief"
   | "continuePlan"
   | "explain"
@@ -43,6 +44,8 @@ export type PromptId =
   | "tidyFolder"
   | "openItems"
   | "instructionConflicts"
+  | "recordSession"
+  | "catchMeUp"
   | "updateDrift"
   | "updateForChange"
   | "verifyParagraph"
@@ -52,7 +55,7 @@ export type PromptId =
   | "restructure"
   | "readable";
 
-export type Scope = "file" | "section" | "files" | "block";
+export type Scope = "file" | "section" | "files" | "project" | "block";
 
 export interface PromptDef {
   readonly id: PromptId;
@@ -144,6 +147,13 @@ export const PROMPTS: readonly PromptDef[] = [
     onlyFor: "hasEmptySections",
   },
   {
+    id: "interviewDraft",
+    label: "Draft this doc with me (interview)",
+    detail: "Ask 4–5 quick questions, then fill in the template sections from my answers",
+    scope: "file",
+    onlyFor: "hasEmptySections",
+  },
+  {
     id: "tidyFormatting",
     label: "Tidy this file's formatting",
     detail: "Proper headings, lists, tables and note boxes; less bold; nothing else changed",
@@ -196,6 +206,7 @@ export const PROMPTS: readonly PromptDef[] = [
     label: "Brief me on what changed",
     detail: "The sections changed since I last read it, in 5 bullets",
     scope: "file",
+    answers: true,
   },
   {
     id: "continuePlan",
@@ -257,6 +268,7 @@ export const PROMPTS: readonly PromptDef[] = [
     label: "Are these really duplicates?",
     detail: "Same doc, newer version, or different purpose — changes nothing",
     scope: "files",
+    answers: true,
   },
   {
     id: "mergeDuplicates",
@@ -281,12 +293,27 @@ export const PROMPTS: readonly PromptDef[] = [
     label: "Which plans are finished, what is still open?",
     detail: "One list across these docs",
     scope: "files",
+    answers: true,
   },
   {
     id: "instructionConflicts",
     label: "Find conflicts in my agent instruction files",
     detail: "Contradictions and duplicates between them",
     scope: "files",
+    answers: true,
+  },
+  {
+    id: "recordSession",
+    label: "Record this session",
+    detail: "Add a dated entry to docs/build-log.md, and update STATUS.md & docs/features/ if they exist",
+    scope: "project",
+  },
+  {
+    id: "catchMeUp",
+    label: "Catch me up",
+    detail: "Plain-English briefing since a date from build log, STATUS.md, features, decisions & git",
+    scope: "project",
+    answers: true,
   },
 ];
 
@@ -358,8 +385,10 @@ export function buildPrompt(id: PromptId, ctx: PromptContext): string {
       const which = ctx.emptySections?.length
         ? `These sections are empty:\n${list(ctx.emptySections.map((h) => `"${h}"`))}\n\n`
         : "";
-      return `Fill in the empty sections of ${f}. ${which}Keep every heading as it is, in the same order; leave sections that already have text unchanged. Fill each empty section from the code and the project's other docs, briefly, and remove the hint comment (<!-- … -->) once a section is filled. Never invent: anything you are not sure of goes under "## Open questions" (add that section at the end if it is missing) as a question, with your suggestion. Edit ${f} in place, then list what you filled and the questions you added.`;
+      return `Fill in the empty sections of ${f}. ${which}Keep every heading as it is, in the same order; leave sections that already have text unchanged. Fill each empty section from the code and the project's other docs, briefly, and remove the hint comment (<!-- … -->) once a section is filled. Link related docs with relative Markdown links (\`[Title](path.md)\`) and wrap file paths, commands, and symbol names in \`backticks\` so Doc Atlas wires up doc links and clickable code references automatically. Never invent: anything you are not sure of goes under "## Open questions" (add that section at the end if it is missing) as a question, with your suggestion. Edit ${f} in place, then list what you filled and the questions you added.`;
     }
+    case "interviewDraft":
+      return `Help me fill in ${f}. Read the template headings and hint comments first, plus any relevant files in this repo so you don't ask things the code already answers. Then ask me 4–5 short, focused questions (numbered, all at once or one by one) to gather the missing facts and decisions. Once I reply, fill in ${f} in place: keep every heading in order, remove each hint comment (<!-- … -->) once filled, write decisions as \`Decision: <choice> — because <reason>\`, use \`- [ ]\` for tasks, link related docs with relative Markdown links (\`[Title](path.md)\`) and wrap file paths, commands, and symbol names in \`backticks\` so Doc Atlas wires up doc links and clickable code references automatically, and put anything still undecided under "## Open questions".`;
     case "readable":
       return [
         `Make ${f} easy to read for a developer who opens it for the first time. Change how it reads, never what it says.`,
@@ -382,7 +411,7 @@ export function buildPrompt(id: PromptId, ctx: PromptContext): string {
         "",
         "Check that every link target exists and that the page displays correctly on GitHub (boxes, tables, folds, diagrams).",
         "",
-        `Edit ${f} in place. Then list in a few lines what you changed, and every status line you wrote as "not stated".`,
+        `Edit ${f} in place. Then list in a few lines what you changed, and every status line you wrote as "not stated".${body}`,
       ].join("\n");
     case "tidyFormatting":
       return `Tidy the Markdown formatting of ${f} without changing what it says: one # title, ## sections, ### sub-sections; real lists instead of lines that start with dashes or numbers by hand; tables where text is laid out like a table; > [!NOTE] / > [!WARNING] boxes for notes and warnings; bold only for the few words that matter; code in \`code\` or fenced blocks with a language; "Key: value" facts as a list. Keep every fact, link and number.`;
@@ -411,7 +440,7 @@ export function buildPrompt(id: PromptId, ctx: PromptContext): string {
     case "tldr":
       return `Add a "## TL;DR" section right after the title of ${f}: 3–5 lines that tell a busy reader the goal, the decision and what happens next. Change nothing else.`;
     case "onePager":
-      return `Write a one-page summary of ${f} as a new Markdown file beside it (same name + "-summary.md"): goal, key decisions (with why), open questions, next steps, risks. At most 400 words. Link back to the original.`;
+      return `Write a one-page summary of ${f} as a new Markdown file beside it (same name + "-summary.md"): goal, key decisions (with why), open questions, next steps, risks. At most 400 words. Link back to the original.${body}`;
     case "slides":
       return `Make a slide deck from ${f} as a new Markdown file beside it (same name + "-slides.md"). Separate slides with a line containing only ---. One idea per slide, a short title (## heading) and at most 5 bullets each; start with a title slide and end with next steps. The preview shows it as slides.`;
     case "checklist":
@@ -436,6 +465,35 @@ export function buildPrompt(id: PromptId, ctx: PromptContext): string {
       return `Read these plans and tell me, as one table, which are finished, which are in progress (with the open items) and which look abandoned:\n${list((ctx.files ?? []).map((p) => `\`${p}\``))}`;
     case "instructionConflicts":
       return `These are my AI agent instruction files:\n${list((ctx.files ?? []).map((p) => `\`${p}\``))}\n\nFind rules that contradict each other, rules repeated in several files, and rules that no longer match the code. Propose one consistent set and which file each rule should live in. Do not edit the files until I agree.`;
+    case "recordSession":
+      return [
+        "Record what we did in this working session so the project's notes stay up to date:",
+        "",
+        "1. `docs/build-log.md` — add a new dated entry (`## YYYY-MM-DD` with today's date) at the very top (newest first). If `docs/build-log.md` does not exist yet, create it using the Build log template (`# Build log`, `## YYYY-MM-DD`, `### What was asked`, `### Files changed`, `### Why`, `### What is left to do`).",
+        "2. `STATUS.md` — if it exists, update it (working today, in progress, blocked or broken, next step) to match where things stand now.",
+        "3. `docs/features/` — if a feature record already exists for any feature that changed in this session, update it so its flow, key files, and verification steps match the code.",
+        "",
+        "Rules: Never invent anything — ground every file path and change in this session and `git status` / `git diff`. Anything you cannot verify goes under `## Open questions` so I can answer it. When done, list the files you updated and any open questions you added.",
+      ].join("\n");
+    case "catchMeUp": {
+      const since = ctx.since?.trim();
+      const sinceText = since ? `since ${since}` : "since the last recorded session";
+      const gitHint = since ? ` (\`git log --since=${since}\`)` : "";
+      return [
+        `Catch me up on this project ${sinceText}.`,
+        "",
+        `Read whichever of these exist: \`docs/build-log.md\`, \`STATUS.md\`, \`docs/features/\`, the decision records (\`docs/decisions/\` or \`docs/adr/\`), and the git history ${sinceText}${gitHint}.`,
+        "",
+        "Explain in plain words:",
+        "- What the project does",
+        `- What changed ${sinceText}`,
+        "- Where work stopped",
+        "- What is broken or unfinished",
+        "- The exact next step",
+        "",
+        "Point to the files (and commits) you used, and say clearly whenever something is not written down — never invent or guess. Do not change any file.",
+      ].join("\n");
+    }
     case "review": {
       const notes = (ctx.reviews ?? [])
         .map(
@@ -458,18 +516,62 @@ export function buildPrompt(id: PromptId, ctx: PromptContext): string {
   }
 }
 
-/** A workspace prompt file for an agent (Copilot prompt file or Claude Code command), for a file-scope prompt. */
-export function promptFile(def: PromptDef, target: "copilot" | "claude"): { name: string; content: string } {
-  const slug = def.id.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-  const ref = target === "copilot" ? "${file}" : "$ARGUMENTS";
-  const text = buildPrompt(def.id, { file: ref }).replace(`\`${ref}\``, ref);
-  if (target === "copilot")
+export type PromptTarget = "copilot" | "claude" | "agents" | "cursor";
+
+/** Extracts the newest `## YYYY-MM-DD` date heading from `docs/build-log.md` (first match, since newest is at top). */
+export function latestBuildLogDate(markdown: string): string | undefined {
+  return /^##\s+(\d{4}-\d{2}-\d{2})\b/m.exec(markdown)?.[1];
+}
+
+/** Slash-command slug for a file-scope prompt (e.g. "updateDrift" -> "update-drift"). */
+export function promptSlug(id: PromptId): string {
+  return id.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+}
+
+/** Prompts installable as workspace slash commands / Agent Skills (all file prompts + project-wide prompts). */
+export function isSlashPrompt(def: PromptDef): boolean {
+  return !def.hidden && (def.scope === "file" || def.scope === "project");
+}
+
+/** A workspace prompt/skill file for an agent (Copilot, Claude Code, Antigravity/Codex, or Cursor). */
+export function promptFile(def: PromptDef, target: PromptTarget): { name: string; content: string } {
+  const slug = promptSlug(def.id);
+  const isSession = def.id === "recordSession" || def.id === "catchMeUp";
+  const ref =
+    target === "copilot"
+      ? "${file}"
+      : target === "claude"
+        ? "$ARGUMENTS"
+        : "the Markdown file the user names (or the currently open Markdown file)";
+  const text = isSession
+    ? buildPrompt(def.id, def.id === "catchMeUp" && target === "claude" ? { since: "$ARGUMENTS" } : {})
+    : buildPrompt(def.id, { file: ref }).replace(`\`${ref}\``, ref);
+  if (target === "copilot") {
     return {
       name: `${slug}.prompt.md`,
       content: `---\ndescription: ${def.label} — ${def.detail}\n---\n\n${text}\n`,
     };
+  }
+  if (target === "agents") {
+    return {
+      name: `${slug}/SKILL.md`,
+      content: `---\nname: ${slug}\ndescription: ${def.label} — ${def.detail}\n---\n\n${text}\n`,
+    };
+  }
+  if (target === "cursor") {
+    return {
+      name: `${slug}.md`,
+      content: `# ${def.label}\n\n${text}\n`,
+    };
+  }
+  const argHint =
+    def.id === "recordSession"
+      ? ""
+      : def.id === "catchMeUp"
+        ? "\nargument-hint: [YYYY-MM-DD]"
+        : "\nargument-hint: <markdown file>";
   return {
     name: `${slug}.md`,
-    content: `---\ndescription: ${def.label} — ${def.detail}\nargument-hint: <markdown file>\n---\n\n${text}\n`,
+    content: `---\ndescription: ${def.label} — ${def.detail}${argHint}\n---\n\n${text}\n`,
   };
 }

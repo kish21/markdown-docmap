@@ -9,6 +9,10 @@
  */
 
 export type DocTypeId =
+  | "product-brief"
+  | "status"
+  | "build-log"
+  | "feature-record"
   | "vision"
   | "scope"
   | "plan"
@@ -55,6 +59,73 @@ const QUESTIONS: readonly [string, string] = [
 ];
 
 export const DOC_TYPES: readonly DocType[] = [
+  {
+    id: "product-brief",
+    label: "Product brief",
+    detail:
+      "Why it exists, who it is for, what is in v1, what is later or never, and how we will know it worked",
+    file: "docs/product-brief.md",
+    sections: [
+      ["In one line", "What the product does, for whom, and the result — one sentence."],
+      ["Who and what problem", "The target users, what hurts today, and why now."],
+      ["In v1 (must have)", "A table: Part | What a user can do | Done when (a concrete check)."],
+      [
+        "Later and never",
+        "What waits for later (and what triggers it) and what we will never build (each with why).",
+      ],
+      [
+        "How we will know it worked",
+        "The goal as a number and a date, plus one guardrail that must not break.",
+      ],
+      QUESTIONS,
+    ],
+  },
+  {
+    id: "status",
+    label: "Project status / handoff",
+    detail:
+      "Living memory for humans and AI: what works today, what is in progress, blockers, recent decisions, next step",
+    file: "STATUS.md",
+    sections: [
+      ["Working today", "What is built, verified, and safe to rely on right now."],
+      ["In progress", "- [ ] Active tasks, in order, with owner (@name) if applicable."],
+      ["Blocked or broken", "Anything failing, half-finished, or waiting on an answer."],
+      ["Recent decisions", "One line each: Decision: <choice> — because <reason> (link ADRs for big ones)."],
+      ["Next session starts here", "The exact first file, command, or task to pick up next."],
+    ],
+  },
+  {
+    id: "build-log",
+    label: "Build log",
+    detail:
+      "Running diary of AI working sessions: date, what was asked, files changed, why, and what is left to do",
+    file: "docs/build-log.md",
+    sections: [
+      ["YYYY-MM-DD", "Add each new dated session entry (## YYYY-MM-DD) at the top so the newest is first."],
+      ["### What was asked", "The goal or prompt for this session, in one or two plain lines."],
+      ["### Files changed", "The `path/to/file` files added, edited, or removed."],
+      ["### Why", "Key choices, trade-offs, or fixes — and why this approach was taken."],
+      ["### What is left to do", "- [ ] Follow-up tasks, open questions, or checks for the next session."],
+    ],
+  },
+  {
+    id: "feature-record",
+    label: "What we built (feature record)",
+    detail:
+      "Living record of a shipped feature: what it does, how it works, key files, gotchas, and how to verify it",
+    file: "docs/features/{slug}.md",
+    sections: [
+      ["What it does", "What a user can do with this feature, in two or three plain lines."],
+      ["How it works", "End-to-end flow from input to result (add a small mermaid diagram if helpful)."],
+      [
+        "Key files and entry points",
+        "List the main `path/to/file` files and symbols — docmap checks these for drift.",
+      ],
+      ["Decisions and gotchas", "Decision: <choice> — because <reason>, plus any subtle traps to avoid."],
+      ["How to verify", "The test command or manual steps that prove it still works."],
+      ["Known limits", "Edge cases, trade-offs, or follow-ups left for later."],
+    ],
+  },
   {
     id: "vision",
     label: "Vision",
@@ -104,71 +175,67 @@ export const DOC_TYPES: readonly DocType[] = [
   {
     id: "plan",
     label: "Plan",
-    detail: "How the work gets done: goal and dates, owners, milestones, rollout, risks, testing, rollback",
+    detail: "How the work gets done: goal, milestones, tasks, risks, rollout/rollback, verification",
     file: "docs/plans/{slug}.md",
     sections: [
-      [
-        "In short",
-        "What will work by which date, what the first demo will show, and what it will not show yet.",
-      ],
-      ["Scope", "In: … Out: … (link the scope doc if there is one)."],
-      ["Owners", "Who owns it, who decides, who builds (@names)."],
+      ["In short", "What will work by which date, who owns it (@name), and what is explicitly out of scope."],
       [
         "Milestones",
         "A table: Id | Name | Dates | Delivers | Done when | Status — each milestone something a user can do.",
       ],
-      ["Steps", "- [ ] the next tasks, in order, each small and testable."],
-      ["Rollout", "How it reaches users: release, migration, feature flag, who is told."],
-      ["Risks", "Each risk, the milestone that tests it, and what we do — biggest first."],
-      [
-        "Testing",
-        "How we know it works: Done when: … per milestone, and the usability check before going public.",
-      ],
-      ["Rollback", "How to undo it if it goes wrong, and who decides to."],
-      ["Timeline", "Dates as YYYY-MM-DD, schedule risks, and the buffer with its dates."],
+      ["Tasks", "- [ ] the next tasks, in order, each small and testable."],
+      ["Risks", "Each risk, how likely it is, and what we do — biggest first."],
+      ["Rollout and rollback", "How it reaches users, and how to undo it cleanly if it goes wrong."],
+      ["Verification", "How we prove it works: test commands and the manual check before shipping."],
       QUESTIONS,
     ],
   },
   {
     id: "architecture",
     label: "Architecture",
-    detail: "How it is built: drivers, rules, flow, building blocks, data, decisions, security",
+    detail:
+      "How the system is built: overview, building blocks with files, data flow, hard rules, decisions, running it",
     file: "docs/architecture.md",
     sections: [
-      ["Overview", "What the system is and its main parts, in a few lines."],
-      ["What drives the design", "The needs and limits that shape it (scale, cost, privacy, team)."],
-      ["Rules the code must keep", "The few rules that must never be broken, each with why."],
-      ["How it works, step by step", "The main flow, from input to result."],
-      ["Building blocks", "A table: Part | Job | Technology."],
-      ["Data", "What is stored, where, for how long, and who can see it."],
+      ["Overview", "What the system is and what drives its design (scale, privacy, latency, constraints)."],
+      ["Building blocks", "A table: Part | Job | Key files (`path/to/file`) | Technology."],
+      ["Data and flow", "How data moves end-to-end, what is stored, where, and for how long."],
       [
-        "Decisions",
+        "Rules the code must keep",
+        "The invariants that must never be broken (for humans and AI agents), each with why.",
+      ],
+      [
+        "Key decisions",
         "One line each: Decision: <choice> — because <reason> (link a decision record for big ones).",
       ],
-      ["Security and privacy", "Secrets, personal data, and what is checked."],
-      ["Running it", "Where it runs and how it is deployed (link the runbook)."],
-      ["Risks", "What could go wrong in the design."],
-      QUESTIONS,
+      ["Running and deploying", "How to run locally, deploy, and where secrets/config live (link runbooks)."],
     ],
   },
   {
     id: "spec",
     label: "Feature spec",
     detail:
-      "One feature in the GitHub Spec Kit shape: user scenarios and tests, requirements, success criteria",
+      "GitHub Spec Kit (spec-template.md): prioritized user stories, edge cases, FR-001 requirements, SC-001 success criteria",
     file: "docs/specs/{slug}.md",
-    // Spec Kit's section names (github/spec-kit spec-template), so "Compare with a Standard Format" recognises it
+    // Exact GitHub Spec Kit mandatory + standard H2s (github/spec-kit spec-template.md)
     sections: [
-      ["In short", "What the feature lets a user do, and why now."],
       [
         "User Scenarios & Testing",
-        "As <who>, I want <what>, so that <why> — one per line, each with Done when: … (a check anyone can run).",
+        "### User Story 1 - <Title> (Priority: P1) · plain description + Acceptance Scenarios (Given / When / Then).",
       ],
-      ["Edge Cases", "What happens at the limits: empty, too large, offline, no permission."],
-      ["Requirements", "What the system must do, one per line, each testable."],
-      ["Success Criteria", "How we know it worked: a number or an observable result, with a date."],
-      ["Assumptions", "What we take as given; each one could be wrong."],
-      ["Tasks", "- [ ] small steps, each testable, in order."],
+      ["Edge Cases", "Invalid inputs, empty states, offline/timeout, permission limits, partial failures."],
+      [
+        "Requirements",
+        "Functional requirements as FR-001, FR-002… plus key data entities (what & why only — no tech stack yet).",
+      ],
+      [
+        "Success Criteria",
+        "Measurable, technology-agnostic outcomes as SC-001, SC-002… (numbers or observable checks).",
+      ],
+      [
+        "Clarifications",
+        "Q&A resolutions for any [NEEDS CLARIFICATION] items (and non-goals / assumptions).",
+      ],
       QUESTIONS,
     ],
   },
@@ -188,13 +255,9 @@ export const DOC_TYPES: readonly DocType[] = [
       ],
       [
         "The actual design",
-        "How it works: the main parts, the flow, the data, the interfaces. Diagrams welcome.",
+        "How it works: the main parts, flow, data, interfaces, security/privacy. Diagrams welcome.",
       ],
-      ["Alternatives considered", "Each other way, and why not — the trade-off, not a straw man."],
-      [
-        "Cross-cutting concerns",
-        "Security, privacy, observability, cost — what this design does about each.",
-      ],
+      ["Alternatives considered", "Each other way, and why not — the real trade-off, not a straw man."],
       QUESTIONS,
     ],
   },
@@ -218,15 +281,27 @@ export const DOC_TYPES: readonly DocType[] = [
   {
     id: "decision",
     label: "Decision record",
-    detail: "One decision in the MADR format: the problem, the options, the outcome and its consequences",
+    detail:
+      "MADR 4.0: context, drivers, considered options, decision outcome with consequences & confirmation",
     file: "docs/decisions/{slug}.md",
-    // MADR's section names (https://adr.github.io/madr/), so "Compare with a standard format" recognises it.
+    // MADR 4.0 section names (https://adr.github.io/madr/), so "Compare with a standard format" recognises it.
     sections: [
-      ["Context and Problem Statement", "The problem and what forces the decision now."],
-      ["Decision Drivers", "What matters most in choosing (cost, speed, risk…). Optional."],
-      ["Considered Options", "Each option, with its pros and cons."],
-      ["Decision Outcome", "Decision: <the choice> — because <the reason>."],
-      ["Consequences", "What becomes easier, what becomes harder, what we must now do."],
+      [
+        "Context and Problem Statement",
+        "The background, constraints, and problem statement (often phrased as a question).",
+      ],
+      [
+        "Decision Drivers",
+        "Forces, constraints, or qualities that matter most (cost, latency, simplicity, risk…).",
+      ],
+      ["Considered Options", "List each option evaluated, with brief pros and cons."],
+      ["Decision Outcome", "Decision: <chosen option> — because <reason>."],
+      ["### Consequences", "Good, because … / Bad, because … (trade-offs and follow-ups)."],
+      [
+        "### Confirmation",
+        "How compliance is verified (tests, lint rule, review) and affected `path/to/file` files.",
+      ],
+      ["More Information", "Links to related ADRs, benchmarks, or external references (optional)."],
     ],
   },
   {
@@ -235,14 +310,13 @@ export const DOC_TYPES: readonly DocType[] = [
     // docmap's suggested shape (no single public standard): one task or alert per runbook, steps you can follow
     // half-asleep, a check after each, a way back, and who to call
     detail:
-      "Suggested template: what it is for, when to use it, steps, check it worked, roll back, who to call",
+      "Suggested template: when to use it, prerequisites, steps, check it worked, roll back, who to call",
     file: "docs/runbooks/{slug}.md",
     sections: [
-      ["In short", "What this runbook does and the result, in one or two lines."],
-      ["When to use it", "The alert, symptom or request that brings you here — and when NOT to use it."],
+      ["When to use it", "The alert, symptom or task that brings you here — and when NOT to use it."],
       [
         "Before you start",
-        "Access, tools and settings you need (where secrets live, never the value), and how risky this is.",
+        "Access, tools, and settings you need (where secrets live, never the value), and risk level.",
       ],
       [
         "Steps",
@@ -250,42 +324,33 @@ export const DOC_TYPES: readonly DocType[] = [
       ],
       ["Check it worked", "The command or screen that proves it, and what a good result looks like."],
       ["Roll back", "How to undo each step if it went wrong."],
-      ["If it goes wrong", "Who to call or which channel, and what to tell them."],
-      ["Related", "Dashboards, logs, alerts and other runbooks."],
+      ["If it goes wrong", "Who to call or which channel, dashboards/logs, and what to tell them."],
     ],
   },
   {
     id: "design-system",
     label: "Design system (DESIGN.md)",
-    // docmap's suggested shape: what a developer or an AI agent needs to build screens that match
+    // Google open-source DESIGN.md standard (@google/design.md / Stitch): YAML tokens + canonical H2 order
     detail:
-      "Suggested template: principles, colour, type, spacing, components, icons, motion, accessibility, themes",
+      "Google DESIGN.md standard: YAML design tokens + Overview, Colors, Typography, Layout, Elevation, Shapes, Motion, Voice, Components, Do's and Don'ts",
     file: "DESIGN.md",
     sections: [
-      ["In short", "The look and feel in two lines, and who the screens are for."],
-      ["Principles", "Three to five rules every screen follows, each with why."],
+      ["Overview", "Personality, target audience, and intended feel of the interface."],
+      ["Colors", "Palette roles, surface hierarchy, and contrast/accessibility intent (WCAG AA 4.5:1 min)."],
+      ["Typography", "Font families, type scale, weights, and tracking for headings vs body."],
+      ["Layout", "Grid structures, container max widths, spacing scale, and responsive breakpoints."],
+      ["Elevation & Depth", "Shadow tiers, border contrast, blur, and surface layering rules."],
+      ["Shapes", "Border-radius token scale (`sm`, `md`, `lg`) and geometric constraints."],
       [
-        "Colour",
-        "A table: Token | Use | Light | Dark — name tokens by their job (text, surface, accent, danger), never by hue; text contrast at least 4.5:1.",
+        "Motion & Micro-interactions",
+        "Timing, easing curves, hover/focus feedback, and reduced-motion rules.",
       ],
+      ["Voice & Content Strategy", "Brand tone, button/error microcopy guidelines, and phrasing style."],
+      ["Components", "Rules and states (hover, focus, disabled, error) for buttons, inputs, cards, modals."],
       [
-        "Typography",
-        "Font families, the type scale (size · line height · weight per level), and the smallest size allowed.",
+        "Do's and Don'ts",
+        "Explicit guardrails to prevent AI UI drift (e.g. never hardcode raw hex outside tokens).",
       ],
-      ["Spacing and layout", "The spacing scale, grid or max widths, breakpoints, corner radius."],
-      [
-        "Components",
-        "One ### per component: what it is for, its variants and states (hover, focus, disabled, error, loading), and do / don't.",
-      ],
-      ["Icons and images", "The icon set, sizes, and rules for pictures and alt text."],
-      ["Motion", "Durations and easing, and what happens when the user asks for reduced motion."],
-      [
-        "Accessibility",
-        "Keyboard, visible focus, contrast, screen-reader labels — the rules no screen may break.",
-      ],
-      ["Themes", "Dark mode and high contrast: how tokens change, and what must never be hard-coded."],
-      ["Where it lives in code", "The file that defines the tokens, and how components use them."],
-      QUESTIONS,
     ],
   },
   {
@@ -383,19 +448,71 @@ export function slugify(title: string): string {
   );
 }
 
-/** A new doc of this type: front matter (owner/status/created), the title, and each section with its hidden hint. */
+/** A new doc of this type: standard-aligned front matter, title, and each section with its hidden hint. */
 export function docTemplate(type: DocType, title: string, today: string): string {
-  const head = [
-    "---",
-    "owner:",
-    "status: draft",
-    `created: ${today}`,
-    "---",
-    "",
-    `# ${title.trim() || type.label}`,
-  ];
-  const body = type.sections.flatMap(([heading, hint]) => ["", `## ${heading}`, "", `<!-- ${hint} -->`]);
+  const cleanTitle = title.trim() || type.label;
+  let head: string[];
+  if (type.id === "agents") {
+    head = [`# ${cleanTitle}`];
+  } else if (type.id === "design-system") {
+    // Google open-source DESIGN.md front matter (lintable with `npx @google/design.md lint DESIGN.md`)
+    head = [
+      "---",
+      `name: ${JSON.stringify(cleanTitle)}`,
+      'description: "Brief summary of the visual design system."',
+      "colors:",
+      '  primary: "#1A1C1E"',
+      '  secondary: "#6C7278"',
+      '  accent: "#2563EB"',
+      '  neutral: "#F7F5F2"',
+      '  surface: "#FFFFFF"',
+      "typography:",
+      "  h1:",
+      '    fontFamily: "Inter"',
+      '    fontSize: "2.25rem"',
+      '    fontWeight: "700"',
+      "  body-md:",
+      '    fontFamily: "Inter"',
+      '    fontSize: "1rem"',
+      '    fontWeight: "400"',
+      "spacing:",
+      '  sm: "8px"',
+      '  md: "16px"',
+      '  lg: "24px"',
+      "rounded:",
+      '  sm: "4px"',
+      '  md: "8px"',
+      '  lg: "16px"',
+      "---",
+      "",
+      `# ${cleanTitle}`,
+    ];
+  } else if (type.id === "decision") {
+    // MADR 4.0 front matter
+    head = ["---", "status: proposed", `date: ${today}`, "decision-makers:", "---", "", `# ${cleanTitle}`];
+  } else {
+    head = ["---", "owner:", "status: draft", `created: ${today}`, "---", "", `# ${cleanTitle}`];
+  }
+  const body = type.sections.flatMap(([heading, hint]) => {
+    const resolved = heading === "YYYY-MM-DD" ? today : heading;
+    return ["", resolved.startsWith("### ") ? resolved : `## ${resolved}`, "", `<!-- ${hint} -->`];
+  });
   return `${[...head, ...body].join("\n")}\n`;
+}
+
+/** Local calendar date as `YYYY-MM-DD` (never UTC `toISOString().slice(0, 10)`, which is a day off near midnight). */
+export function localDate(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/** Local date and time as `YYYY-MM-DD HH:MM` for user-facing timestamps on generated pages. */
+export function localDateTime(date: Date = new Date()): string {
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  return `${localDate(date)} ${hh}:${mm}`;
 }
 
 export const docType = (id: DocTypeId): DocType =>

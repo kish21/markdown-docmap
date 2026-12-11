@@ -1,10 +1,18 @@
 import * as vscode from "vscode";
-import { docFacts } from "../core/agent/prompts";
+import { buildPrompt, docFacts } from "../core/agent/prompts";
 import type { DocmapConfig } from "../core/config/config";
 import { openTasks } from "../core/insights/analyze";
 import { KINDS } from "../core/insights/standards";
 import { createMarkdownItEngine } from "../core/markdown/markdown-it-engine";
-import { addPromptsToProject, pickAndDeliver, relativePath } from "./agent";
+import {
+  addPromptsToProject,
+  catchMeUp,
+  deliverPrompt,
+  organiseProjectDocs,
+  pickAndDeliver,
+  relativePath,
+  setupAgentsForProject,
+} from "./agent";
 import { initAi } from "./ai";
 import { registerAiTools } from "./ai-tools";
 import { showAtlas } from "./atlas-panel";
@@ -21,6 +29,7 @@ import { log } from "./log";
 import { MapPanel, type Placement } from "./map-panel";
 import { installServer, setupAgentTools } from "./mcp-setup";
 import { NotesStore } from "./notes";
+import { copyForAgent } from "./page-actions";
 import { isPageShowing, PageEditorProvider, showPage, showSource } from "./page-editor";
 import { PlaceStore } from "./places";
 import { showPlansDashboard } from "./plans-panel";
@@ -257,7 +266,7 @@ export function activate(context: vscode.ExtensionContext): DocmapApi {
         });
         return data;
       };
-      return openInteractive(true);
+      return openInteractive(false);
     }),
     // 2026-11-24: one home page for the daily questions (owner: "I only use 1–2 features")
     vscode.commands.registerCommand("docmap.home", () => inbox.home(showReport)),
@@ -292,7 +301,9 @@ export function activate(context: vscode.ExtensionContext): DocmapApi {
       },
     ),
     // 3.0 doc map: where each kind of doc lives and its shape, into AGENTS.md / CLAUDE.md (left unsaved to review)
-    vscode.commands.registerCommand("docmap.writeDocMap", () => writeDocMap()),
+    vscode.commands.registerCommand("docmap.writeDocMap", (opts?: { confirm?: boolean }) =>
+      writeDocMap(opts),
+    ),
     // 3.0 (owner call 2026-11-18): pointer files for other AI tools, only on request; never replaces a file.
     // `only` (paths) is for tests: it skips the picker.
     vscode.commands.registerCommand("docmap.addRulePointers", (only?: unknown) =>
@@ -356,6 +367,16 @@ export function activate(context: vscode.ExtensionContext): DocmapApi {
     vscode.commands.registerCommand("docmap.showMentions", (uri?: unknown) => docLinks.show(uri)),
     registerAiTools(inbox, engine),
     vscode.commands.registerCommand("docmap.setupAgentTools", () => setupAgentTools(context)),
+    vscode.commands.registerCommand("docmap.setupAgents", () => setupAgentsForProject(context)),
+    vscode.commands.registerCommand("docmap.organiseDocs", () => organiseProjectDocs(context)),
+    vscode.commands.registerCommand("docmap.recordSession", () =>
+      deliverPrompt(buildPrompt("recordSession", {}), { id: "recordSession", ctx: {} }),
+    ),
+    vscode.commands.registerCommand("docmap.catchMeUp", () => catchMeUp()),
+    vscode.commands.registerCommand("docmap.copyForAgent", async (arg?: unknown) => {
+      const document = await targetDocument(arg);
+      if (document) await copyForAgent(document);
+    }),
     // Single source of truth for help: the live docmap-help site
     vscode.commands.registerCommand("docmap.help", async (open = true) => {
       const url = "https://kish21.github.io/docmap-help/";

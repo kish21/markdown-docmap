@@ -47,4 +47,17 @@ describe("search across docs", () => {
   it("regex characters in the query are plain text", () => {
     expect(searchDoc("a (b) c", "(b)", 5)).toHaveLength(1);
   });
+  it("nested 3-backtick fences inside a 4-backtick block do not invert heading tracking", () => {
+    const nested = [
+      "# Guide",
+      "````md",
+      "```bash",
+      "# fake heading inside nested code",
+      "```",
+      "# still inside outer fence",
+      "````",
+      "Real needle here.",
+    ].join("\n");
+    expect(searchDoc(nested, "needle", 5)[0]?.trail).toEqual(["Guide"]);
+  });
 });

@@ -1,8 +1,8 @@
 {
   "name": "markdown-as-web-page",
-  "displayName": "All-in-One Markdown Viewer",
+  "displayName": "docmap — All-in-One Markdown Viewer",
   "description": "Your AI wrote 200 Markdown files — read the 10 that matter. Same-tab preview with a clickable table of contents, a Docs Inbox (changed, duplicates, out of date), review AI plans and send it to your own agent, themes, highlights, export. Free; collects nothing.",
-  "version": "3.3.3",
+  "version": "3.4.3",
   "publisher": "kish21",
   "license": "MIT",
   "private": false,
@@ -52,37 +52,37 @@
       {
         "command": "docmap.help",
         "title": "Help (All Features)",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(question)"
       },
       {
         "command": "docmap.openMap",
         "title": "Open Preview to the Side",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(docmap-map-side)"
       },
       {
         "command": "docmap.openMapHere",
         "title": "Show Preview (in This Tab)",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(docmap-map-here)"
       },
       {
         "command": "docmap.showSource",
         "title": "Show Source (in This Tab)",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(docmap-show-source)"
       },
       {
         "command": "docmap.openInBrowser",
         "title": "Open Preview in Browser",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(docmap-map-browser)"
       },
       {
         "command": "docmap.refreshFolderMap",
         "title": "Refresh Markdown Files",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(refresh)"
       },
       {
@@ -93,13 +93,43 @@
       {
         "command": "docmap.askAgent",
         "title": "Ask My AI Agent About This File…",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(sparkle)"
+      },
+      {
+        "command": "docmap.copyForAgent",
+        "title": "Copy for My AI (This Doc + Linked Docs)…",
+        "category": "docmap",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "docmap.setupAgents",
+        "title": "Set Up Project for AI Agents…",
+        "category": "docmap",
+        "icon": "$(hubot)"
+      },
+      {
+        "command": "docmap.organiseDocs",
+        "title": "Organise Existing Project Docs…",
+        "category": "docmap",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "docmap.recordSession",
+        "title": "Record This Session",
+        "category": "docmap",
+        "icon": "$(notebook)"
+      },
+      {
+        "command": "docmap.catchMeUp",
+        "title": "Catch Me Up",
+        "category": "docmap",
+        "icon": "$(history)"
       },
       {
         "command": "docmap.sendReview",
         "title": "Send My Review to My AI Agent",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(send)"
       },
       {
@@ -110,49 +140,49 @@
       {
         "command": "docmap.exportHtml",
         "title": "Export as HTML…",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(file-code)"
       },
       {
         "command": "docmap.exportPdf",
         "title": "Export as PDF (Print)…",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(file-pdf)"
       },
       {
         "command": "docmap.chooseLook",
         "title": "Choose Reading Look (Theme, Text Size, Width)…",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(symbol-color)"
       },
       {
         "command": "docmap.decisionLog",
         "title": "Open Decision Log",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(law)"
       },
       {
         "command": "docmap.compare",
         "title": "Show Changes on the Page (Compare With…)",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(diff)"
       },
       {
         "command": "docmap.home",
         "title": "Home (What's Going On in This Project)",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(home)"
       },
       {
         "command": "docmap.plansDashboard",
         "title": "Plans Dashboard",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(dashboard)"
       },
       {
         "command": "docmap.newDocFromTemplate",
         "title": "New Doc from Template…",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(new-file)"
       },
       {
@@ -163,7 +193,7 @@
       {
         "command": "docmap.whatCanItDo",
         "title": "What Can docmap Do? (Every Command)",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(compass)"
       },
       {
@@ -179,7 +209,7 @@
       {
         "command": "docmap.whereToStart",
         "title": "Where Do I Start? (Reading Order for This Project)",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(milestone)"
       },
       {
@@ -200,25 +230,25 @@
       {
         "command": "docmap.searchDocs",
         "title": "Search All Docs…",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(search)"
       },
       {
         "command": "docmap.docAtlas",
         "title": "Doc Atlas (Your Features)",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(type-hierarchy)"
       },
       {
         "command": "docmap.openQuestions",
         "title": "Open Questions (Every Doc)",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(question)"
       },
       {
         "command": "docmap.myItems",
         "title": "My Items (Tasks and Questions Naming Me)",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(account)"
       },
       {
@@ -229,43 +259,43 @@
       {
         "command": "docmap.plansMenu",
         "title": "Plans Dashboard: Sort, Export or Ask My Agent…",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(list-filter)"
       },
       {
         "command": "docmap.setupAgentTools",
         "title": "Set Up docmap Tools for My Agent (MCP)…",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(plug)"
       },
       {
         "command": "docmap.inbox.refresh",
         "title": "Refresh Docs Inbox",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(refresh)"
       },
       {
         "command": "docmap.inbox.markRead",
         "title": "Mark as Read",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(check)"
       },
       {
         "command": "docmap.inbox.askAgent",
         "title": "Ask My AI Agent About These…",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(sparkle)"
       },
       {
         "command": "docmap.inbox.archive",
         "title": "Move to Archive Folder",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(archive)"
       },
       {
         "command": "docmap.inbox.compare",
         "title": "Compare with the First Duplicate",
-        "category": "All-in-One Markdown Viewer",
+        "category": "docmap",
         "icon": "$(diff)"
       },
       {
@@ -334,8 +364,8 @@
         "toolReferenceName": "docmapOutline",
         "canBeReferencedInPrompt": true,
         "icon": "$(list-tree)",
-        "userDescription": "A Markdown file's headings with levels and line numbers, plus its open tasks and questions — read this before reading a long doc.",
-        "modelDescription": "A Markdown file's headings with levels and line numbers, plus its open tasks and questions — read this before reading a long doc.",
+        "userDescription": "A Markdown file's headings with levels, line ranges, and approximate word counts, plus its open tasks and questions — read this before reading a long doc.",
+        "modelDescription": "A Markdown file's headings with levels, line ranges, and approximate word counts, plus its open tasks and questions — read this before reading a long doc.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -346,6 +376,33 @@
           },
           "required": [
             "file"
+          ]
+        },
+        "when": "config.docmap.ai.tools"
+      },
+      {
+        "name": "docmap_section",
+        "displayName": "docmap: Read one section",
+        "toolReferenceName": "docmapSection",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(file-text)",
+        "userDescription": "Extract a single section of a Markdown file by heading text (with its line range), so you do not have to read an entire long document.",
+        "modelDescription": "Extract a single section of a Markdown file by heading text (with its line range), so you do not have to read an entire long document.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string",
+              "description": "Workspace-relative path of the Markdown file"
+            },
+            "heading": {
+              "type": "string",
+              "description": "Heading text to extract (case-insensitive exact or partial match)"
+            }
+          },
+          "required": [
+            "file",
+            "heading"
           ]
         },
         "when": "config.docmap.ai.tools"
@@ -364,6 +421,28 @@
             "file": {
               "type": "string",
               "description": "Workspace-relative path of the Markdown file"
+            }
+          },
+          "required": [
+            "file"
+          ]
+        },
+        "when": "config.docmap.ai.tools"
+      },
+      {
+        "name": "docmap_docs_for_code",
+        "displayName": "docmap: Docs that mention a file",
+        "toolReferenceName": "docmapDocsForCode",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(references)",
+        "userDescription": "Markdown docs that mention a workspace code file, with line numbers and snippets — call before or after editing code.",
+        "modelDescription": "Markdown docs that mention a workspace code file, with line numbers and snippets — call before or after editing code.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string",
+              "description": "Workspace-relative path of the code file (e.g. src/foo/bar.ts)"
             }
           },
           "required": [
@@ -405,6 +484,34 @@
           "required": [
             "query"
           ]
+        },
+        "when": "config.docmap.ai.tools"
+      },
+      {
+        "name": "docmap_conflicts",
+        "displayName": "docmap: Conflicting facts across docs",
+        "toolReferenceName": "docmapConflicts",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(warning)",
+        "userDescription": "Find contradicting `key: value` facts stated differently across the workspace's Markdown docs.",
+        "modelDescription": "Find contradicting `key: value` facts stated differently across the workspace's Markdown docs.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "when": "config.docmap.ai.tools"
+      },
+      {
+        "name": "docmap_reading_order",
+        "displayName": "docmap: Where to start (reading order)",
+        "toolReferenceName": "docmapReadingOrder",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(milestone)",
+        "userDescription": "Recommended reading order for a fresh session in this repository: README, architecture, design docs, specs, recent decisions, active plans, and runbooks.",
+        "modelDescription": "Recommended reading order for a fresh session in this repository: README, architecture, design docs, specs, recent decisions, active plans, and runbooks.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
         },
         "when": "config.docmap.ai.tools"
       }
@@ -500,6 +607,10 @@
         },
         {
           "command": "docmap.checkDesign",
+          "when": "resourceLangId == markdown || activeCustomEditorId == 'docmap.page' || activeWebviewPanelId == 'docmap.map'"
+        },
+        {
+          "command": "docmap.copyForAgent",
           "when": "resourceLangId == markdown || activeCustomEditorId == 'docmap.page' || activeWebviewPanelId == 'docmap.map'"
         },
         {
@@ -647,7 +758,7 @@
     },
     "configuration": [
       {
-        "title": "All-in-One Markdown Viewer",
+        "title": "docmap",
         "properties": {
           "docmap.openPreviewByDefault": {
             "type": "boolean",
@@ -747,6 +858,21 @@
               ".github"
             ],
             "markdownDescription": "Folders starting with a dot that docmap shows after all (by default only `.github`). Add e.g. `.claude` to see an agent's Markdown files in the Docs Inbox and search."
+          },
+          "docmap.projectAudience": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "solo",
+              "team"
+            ],
+            "enumDescriptions": [
+              "Ask once the first time you open New doc from template.",
+              "Just me — show 5 memory templates at the top under 'Remember what I built', with 'More…' for the rest.",
+              "My team — show all 15 templates grouped by Setup, Define, Build and Handover."
+            ],
+            "default": "ask",
+            "description": "Who this project is for — tailors the New doc from template menu (every template stays reachable either way)."
           }
         }
       },
@@ -774,7 +900,7 @@
           "docmap.ai.tools": {
             "type": "boolean",
             "default": false,
-            "markdownDescription": "**AI level 2 — off by default.** Gives agents docmap's tools: plans, open questions, a doc's outline, paragraphs that don't match the code. In Copilot agent mode as `#docmap…` tools; for Claude Code, Cursor and others through a local MCP server (**Set Up docmap Tools for My Agent**). Everything runs on this computer."
+            "markdownDescription": "**AI level 2 — off by default.** Gives agents docmap's 10 read-only tools: plans, open questions, decisions, doc search, outlines, single sections, cross-doc conflicts, reading order, docs mentioning a code file, and broken code paths. In Copilot agent mode as `#docmap…` tools; for Claude Code, Cursor, Antigravity and others through a local MCP server (**Set Up docmap Tools for My Agent**). Everything runs on this computer."
           }
         }
       },
@@ -975,7 +1101,7 @@
     "walkthroughs": [
       {
         "id": "docmap.start",
-        "title": "All-in-One Markdown Viewer",
+        "title": "docmap",
         "description": "Read Markdown as a page, know which docs to trust, track your plans — and use your own AI.",
         "steps": [
           {
@@ -1040,7 +1166,7 @@
             "title": "Every feature, with examples",
             "description": "One page: what each feature does, an example to try, and what you should see.\n[Open Help](command:docmap.help)",
             "media": {
-              "markdown": "media/walkthrough/ai.md"
+              "markdown": "media/walkthrough/help.md"
             },
             "completionEvents": [
               "onCommand:docmap.help"

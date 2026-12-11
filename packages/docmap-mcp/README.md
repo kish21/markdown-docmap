@@ -12,8 +12,12 @@ Local stdio [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) ser
 - `docmap_open_questions` — Every open question across all Markdown docs, grouped by file with line numbers and named owners.
 - `docmap_decisions` — Every recorded decision (`Decision:`, `We decided:`, `We chose:`…) across all Markdown docs, grouped by file with line numbers.
 - `docmap_search` — Case-insensitive plain-text search across all Markdown docs, returning matching files, heading trails, line numbers, and snippets.
-- `docmap_outline` — A Markdown file's headings with levels and line numbers, plus open tasks and questions (call before reading a long doc).
+- `docmap_outline` — A Markdown file's headings with levels, line ranges, and approximate word counts, plus open tasks and questions (call before reading a long doc).
+- `docmap_section` — Extract a single section of a Markdown file by heading text (with its line range), so you do not have to read an entire long document.
 - `docmap_check_doc` — File and folder paths a Markdown doc names in `` `code` `` that no longer exist in the repository.
+- `docmap_docs_for_code` — Markdown docs that mention a workspace code file, with line numbers and snippets (call before or after editing code).
+- `docmap_conflicts` — Contradicting `key: value` facts stated differently across the folder's Markdown docs.
+- `docmap_reading_order` — Recommended reading order for a fresh session in this repository (README, architecture, design docs, specs, recent decisions, active plans, runbooks).
 
 ## Quick Start
 
@@ -28,9 +32,7 @@ If no folder argument is passed, `docmap-mcp` uses the current working directory
 ```bash
 npx -y docmap-mcp --help                     # Usage and tool summary
 npx -y docmap-mcp --version                  # Print version
-npx -y docmap-mcp --install-skill            # Install SKILL.md to .claude/skills/docmap/SKILL.md
-npx -y docmap-mcp --install-skill agents     # Install SKILL.md to .agents/skills/docmap/SKILL.md
-npx -y docmap-mcp --print-skill              # Print SKILL.md to stdout
+npx -y docmap-mcp --print-skill              # Print SKILL.md to stdout (strictly read-only)
 ```
 
 ## Agent Configuration
@@ -97,11 +99,10 @@ Or in your project's `.mcp.json`:
 
 ## Agent Skill (`SKILL.md`)
 
-Install the ready-to-use [`SKILL.md`](./SKILL.md) in one command so your agent knows when to call `docmap_outline`, `docmap_search`, `docmap_plans`, `docmap_open_questions`, `docmap_decisions`, and `docmap_check_doc`:
+`docmap-mcp` itself is strictly read-only and never writes to disk. To give your agent the ready-to-use [`SKILL.md`](./SKILL.md) so it knows when to call `docmap_outline`, `docmap_search`, `docmap_plans`, `docmap_open_questions`, `docmap_decisions`, `docmap_docs_for_code`, and `docmap_check_doc`, print and save it wherever your agent expects skills:
 
 ```bash
-npx -y docmap-mcp --install-skill          # writes .claude/skills/docmap/SKILL.md
-npx -y docmap-mcp --install-skill agents   # writes .agents/skills/docmap/SKILL.md
+npx -y docmap-mcp --print-skill > .claude/skills/docmap/SKILL.md
 ```
 
 ## License

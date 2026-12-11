@@ -31,10 +31,12 @@ export const MAX_SNIPPET = 280;
 const MAX_ITEMS = 100;
 
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
+const FENCE_CLOSE = /^\s{0,3}(`{3,}|~{3,})\s*$/;
 const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const TASK = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+/;
-const DECISION =
-  /^\s*(?:[-*+>]\s+)*(?:\*\*|__)?(?:decision|decided|we decided|we chose|we will use|chosen)\b\s*(?:\*\*|__)?\s*[:—–-]?\s*(.*)$/i;
+const DECISION_LABELED =
+  /^\s*(?:[-*+>]\s+)*(?:\*\*|__)?(?:decision|decided|we decided|we chose|we will use|chosen)\b\s*(?:\*\*|__)?\s*[:—–-]\s*(.+)$/i;
+const DECISION_PROSE = /^\s*(?:[-*+>]\s+)*(?:\*\*|__)?((?:we decided|we chose|we will use)\b\s+.+)$/i;
 const WARNING =
   /^\s*>\s*\[!(?:warning|caution|important)\]|^\s*(?:[-*+>]\s+)*(?:\*\*|__)(?:warning|caution|important)\b/i;
 const SUMMARY_HEADING =
@@ -74,11 +76,12 @@ export function analyze(text: string): DocFacts {
   };
 
   for (const [i, line] of lines.entries()) {
-    const f = FENCE.exec(line);
     if (fence !== undefined) {
-      if (f && f[1]?.[0] === fence[0] && (f[1]?.length ?? 0) >= fence.length) fence = undefined;
+      const close = FENCE_CLOSE.exec(line)?.[1];
+      if (close && close[0] === fence[0] && close.length >= fence.length) fence = undefined;
       continue;
     }
+    const f = FENCE.exec(line);
     if (f) {
       commit();
       fence = f[1];
@@ -99,7 +102,7 @@ export function analyze(text: string): DocFacts {
       if (t[1] === " ") tasksOpen++;
       else tasksDone++;
     }
-    const d = DECISION.exec(line);
+    const d = DECISION_LABELED.exec(line) ?? DECISION_PROSE.exec(line);
     if (d && decisions.length < MAX_ITEMS) {
       const what = plain(d[1] ?? "");
       if (what.length > 0) decisions.push({ line: i, text: what });
@@ -157,11 +160,12 @@ export function openTasks(text: string): string[] {
   const out: string[] = [];
   let fence: string | undefined;
   for (const line of text.split(/\r?\n/)) {
-    const f = FENCE.exec(line);
     if (fence !== undefined) {
-      if (f && f[1]?.[0] === fence[0]) fence = undefined;
+      const close = FENCE_CLOSE.exec(line)?.[1];
+      if (close && close[0] === fence[0] && close.length >= fence.length) fence = undefined;
       continue;
     }
+    const f = FENCE.exec(line);
     if (f) {
       fence = f[1];
       continue;

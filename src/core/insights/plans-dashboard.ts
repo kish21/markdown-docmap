@@ -5,6 +5,7 @@
  * open questions and the decisions. Pure: rows come from plans.ts; the extension adds git and missing-file facts.
  */
 
+import { localDate } from "../authoring/templates";
 import { attention, type PlanRow, type PlanSort, type PlanStatus, SORT_LABELS, sortPlans } from "./plans";
 
 /** The fragment of a plan link that asks to open that plan in the browser (the panel handles it). */
@@ -28,7 +29,7 @@ const MAX_TEXT = 120;
 const ROOT_LABEL = "Top folder";
 
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ");
-const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const day = (ms: number) => localDate(new Date(ms));
 const plural = (n: number, one: string, many: string) =>
   n === 0 ? "" : `${n}${NBSP}${n === 1 ? one : many}`;
 const short = (s: string) => (s.length > MAX_TEXT ? `${s.slice(0, MAX_TEXT - 1)}…` : s);
@@ -39,7 +40,7 @@ const folderOf = (file: string) => (file.includes("/") ? file.slice(0, file.last
 /** "1 Dec", or "1 Dec 2027" when not this year (YYYY-MM-DD in). Kept on one line. */
 export function shortDate(iso: string, now: number): string {
   const [y, m, d] = iso.split("-").map(Number);
-  const year = y === new Date(now).getUTCFullYear() ? "" : `${NBSP}${y}`;
+  const year = y === new Date(now).getFullYear() ? "" : `${NBSP}${y}`;
   return `${d}${NBSP}${MONTHS[(m ?? 1) - 1]}${year}`;
 }
 

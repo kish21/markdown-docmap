@@ -3,7 +3,7 @@ import { INTERNAL_LIMITS } from "../core/config/config";
 import { type DocMatch, searchDoc } from "../core/insights/search";
 import { relativePath } from "./agent";
 import { mapLimit } from "./concurrency";
-import { leftOut, readConfig } from "./settings";
+import { DOC_EXCLUDE_GLOB, leftOut, readConfig } from "./settings";
 
 /**
  * 3.0 "Search All Docs…" (owner call 2026-11-18): one search box over every Markdown file in the opened folders;
@@ -21,9 +21,9 @@ const GLOB = "**/*.{md,markdown}";
 export async function loadDocs(): Promise<{ uri: vscode.Uri; text: string }[]> {
   const config = readConfig();
   const limit = config.largeFileBytes;
-  const found = (await vscode.workspace.findFiles(GLOB, undefined, INTERNAL_LIMITS.folderMapFiles)).filter(
-    (u) => !leftOut(u, config),
-  );
+  const found = (
+    await vscode.workspace.findFiles(GLOB, DOC_EXCLUDE_GLOB, INTERNAL_LIMITS.folderMapFiles)
+  ).filter((u) => !leftOut(u, config));
   const open = new Map(vscode.workspace.textDocuments.map((d) => [d.uri.toString(), d]));
   const batch = await mapLimit(found, INTERNAL_LIMITS.ioConcurrency, async (uri) => {
     const doc = open.get(uri.toString());

@@ -5,7 +5,7 @@ import { buildFileTree, type FileNode, type FolderNode, relativeTo } from "../co
 import { buildOutline } from "../core/outline/outline";
 import type { OutlineNode } from "../core/outline/types";
 import { log } from "./log";
-import { leftOut, parseSettings, readConfig } from "./settings";
+import { DOC_EXCLUDE_GLOB, leftOut, parseSettings, readConfig } from "./settings";
 
 /** A row of the folder map: a workspace folder, a folder, a Markdown file, or one of its headings. */
 export type FolderMapItem =
@@ -34,9 +34,15 @@ export class FolderMapProvider implements vscode.TreeDataProvider<FolderMapItem>
     this.disposables.push(
       this.changed,
       watcher,
-      watcher.onDidCreate(() => this.refresh()),
-      watcher.onDidDelete(() => this.refresh()),
-      watcher.onDidChange((uri) => this.forget(uri)),
+      watcher.onDidCreate((uri) => {
+        if (!leftOut(uri)) this.refresh();
+      }),
+      watcher.onDidDelete((uri) => {
+        if (!leftOut(uri)) this.refresh();
+      }),
+      watcher.onDidChange((uri) => {
+        if (!leftOut(uri)) this.forget(uri);
+      }),
       vscode.workspace.onDidSaveTextDocument((d) => this.forget(d.uri)),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.refresh()),
       vscode.workspace.onDidChangeConfiguration((e) => {
@@ -116,7 +122,7 @@ export class FolderMapProvider implements vscode.TreeDataProvider<FolderMapItem>
   private async list(): Promise<FolderMapItem[]> {
     const folders = vscode.workspace.workspaceFolders ?? [];
     const cap = INTERNAL_LIMITS.folderMapFiles;
-    const found = await vscode.workspace.findFiles(MARKDOWN_GLOB, undefined, cap + 1);
+    const found = await vscode.workspace.findFiles(MARKDOWN_GLOB, DOC_EXCLUDE_GLOB, cap + 1);
     const config = readConfig();
     const files = found.filter((u) => !leftOut(u, config)); // tool dot-folders and build output too (#44)
     const roots: FolderMapItem[] = [];

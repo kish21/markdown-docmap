@@ -4,7 +4,7 @@
  * files; this decides and writes the report (Markdown, shown in the preview with Clean view; or CSV).
  */
 
-import { analyze, frontMatter, plain } from "./analyze";
+import { analyze, type DocFacts, frontMatter, plain } from "./analyze";
 import { isArchivedPath } from "./inbox";
 
 /** With no task boxes and no status of its own, a plan's status comes from when it last changed: active / quiet / stale. */
@@ -73,8 +73,9 @@ export function planRow(
   modified: number,
   now: number,
   staleDays: number,
+  precomputed?: DocFacts,
 ): PlanRow | undefined {
-  const row = docRow(text, file, modified, now, staleDays);
+  const row = docRow(text, file, modified, now, staleDays, precomputed);
   return row.isPlan ? row : undefined;
 }
 
@@ -85,9 +86,10 @@ export function docRow(
   modified: number,
   now: number,
   staleDays: number,
+  precomputed?: DocFacts,
 ): PlanRow {
   const name = file.split("/").pop() ?? file;
-  const facts = analyze(text);
+  const facts = precomputed ?? analyze(text);
   const total = facts.tasksOpen + facts.tasksDone;
   const fm = frontMatter(text);
   // a plan by its name, its title, or its front matter (status/type/kind says plan…)

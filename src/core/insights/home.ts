@@ -134,6 +134,9 @@ export function homeMarkdown(input: HomeInput): string {
   out.push(
     `${live.length} docs · ${live.filter((d) => d.feature).length} features. Open any doc, then **◈ Doc Atlas** to see the docs and code around it.`,
     "",
+    "> [!TIP]",
+    "> **Other views from here:** `docmap: Doc Atlas` (features ↔ code) · `docmap: Where Do I Start?` (reading order) · `docmap: Catch Me Up` (AI briefing) · `docmap: What Can docmap Do?` (all commands).",
+    "",
   );
 
   // 1. what is being worked on, and what is next

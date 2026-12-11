@@ -36,6 +36,18 @@ export const POINTER_TARGETS: readonly PointerTarget[] = [
     fresh: `${MARK}\nRead AGENTS.md at the repository root first: it holds this project's rules for AI agents.\n`,
     line: "Read AGENTS.md at the repository root first: it holds this project's rules for AI agents.",
   },
+  {
+    path: ".cursor/rules/agents.mdc",
+    tool: "Cursor",
+    fresh: `---\ndescription: Follow AGENTS.md\nalwaysApply: true\n---\n${MARK}\nRead AGENTS.md at the repository root first: it holds this project's rules for AI agents.\n`,
+    line: "Read AGENTS.md at the repository root first: it holds this project's rules for AI agents.",
+  },
+  {
+    path: ".windsurfrules",
+    tool: "Windsurf",
+    fresh: `${MARK}\nRead AGENTS.md at the repository root first: it holds this project's rules for AI agents.\n`,
+    line: "Read AGENTS.md at the repository root first: it holds this project's rules for AI agents.",
+  },
 ];
 
 export type PointerStep =

@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { type PointerStep, pointerSteps } from "../core/authoring/rule-pointers";
+import { POINTER_TARGETS, type PointerStep, pointerSteps } from "../core/authoring/rule-pointers";
 
 /**
  * 3.0 "Point Other AI Tools to AGENTS.md…": writes small pointer files only when the user runs it and ticks them.
@@ -33,8 +33,7 @@ export async function addRulePointers(only?: readonly string[]): Promise<string[
     return [];
   }
   const texts = new Map<string, string | undefined>();
-  for (const rel of ["CLAUDE.md", ".github/copilot-instructions.md", "GEMINI.md"])
-    texts.set(rel, await read(at(rel)));
+  for (const target of POINTER_TARGETS) texts.set(target.path, await read(at(target.path)));
   const steps = pointerSteps((rel) => texts.get(rel));
   const doable = steps.filter((s): s is Exclude<PointerStep, { kind: "skip" }> => s.kind !== "skip");
   const skipped = steps.filter((s) => s.kind === "skip").map((s) => s.target.path);
@@ -62,7 +61,6 @@ export async function addRulePointers(only?: readonly string[]): Promise<string[
       {
         canPickMany: true,
         title: "Point other AI tools to AGENTS.md (nothing is replaced; added lines stay unsaved)",
-        ignoreFocusOut: true,
       },
     );
     if (!picked?.length) return [];

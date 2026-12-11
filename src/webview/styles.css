@@ -960,9 +960,12 @@ body[data-reading-theme="focus"] .kp-menu {
 .dm-look-pop {
   position: absolute;
   top: calc(100% + var(--space-1));
-  right: 0;
+  left: 0;
+  right: auto;
   z-index: 40;
   width: min(320px, calc(100vw - var(--space-6)));
+  max-height: calc(100vh - var(--space-8) * 2);
+  overflow-y: auto;
   padding: var(--space-3);
   background: var(--sidebar);
   color: var(--sidebar-foreground);

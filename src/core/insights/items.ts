@@ -17,6 +17,7 @@ export interface DocItem {
 }
 
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
+const FENCE_CLOSE = /^\s{0,3}(`{3,}|~{3,})\s*$/;
 const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const OPEN_TASK = /^\s*(?:[-*+]|\d+[.)])\s+\[ \]\s+(.*)$/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+(?!\[[ xX]\])(.*)$/;
@@ -187,11 +188,12 @@ export function pathMentions(text: string): { path: string; line: number }[] {
   const out: { path: string; line: number }[] = [];
   let fence: string | undefined;
   for (const [i, line] of text.split(/\r?\n/).entries()) {
-    const f = FENCE.exec(line);
     if (fence !== undefined) {
-      if (f && f[1]?.[0] === fence[0]) fence = undefined;
+      const close = FENCE_CLOSE.exec(line)?.[1];
+      if (close && close[0] === fence[0] && close.length >= fence.length) fence = undefined;
       continue;
     }
+    const f = FENCE.exec(line);
     if (f) {
       fence = f[1];
       continue;

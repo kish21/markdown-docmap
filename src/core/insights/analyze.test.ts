@@ -62,4 +62,20 @@ describe("analyze", () => {
     expect(plain("**bold** `code` [link](x) _it_")).toBe("bold code link it");
     expect(plain("a".repeat(400)).length).toBe(280);
   });
+  it("keeps prose decisions whole instead of stripping 'We decided' into a fragment", () => {
+    const f = analyze("We decided to keep the local cache.\nDecision: keep SQLite.\n");
+    expect(f.decisions).toEqual([
+      { line: 0, text: "We decided to keep the local cache." },
+      { line: 1, text: "keep SQLite." },
+    ]);
+  });
+  it("respects nested code fences (4-backtick outer fence containing 3-backtick inner fence)", () => {
+    const f = analyze(
+      ["````md", "```", "Decision: inside code", "- [ ] not a task", "```", "````", "- [ ] real task"].join(
+        "\n",
+      ),
+    );
+    expect(f.decisions).toEqual([]);
+    expect(f.tasksOpen).toBe(1);
+  });
 });

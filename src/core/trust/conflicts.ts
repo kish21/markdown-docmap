@@ -90,9 +90,29 @@ const norm = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+const FENCE_OPEN = /^\s{0,3}(`{3,}|~{3,})/;
+const FENCE_CLOSE = /^\s{0,3}(`{3,}|~{3,})\s*$/;
+
 export function keyFacts(text: string): KeyFact[] {
   const out: KeyFact[] = [];
-  for (const line of text.split(/\r?\n/)) {
+  const lines = text.split(/\r?\n/);
+  // Skip YAML frontmatter (per-document metadata, not shared facts)
+  const fmEnd = /^---\s*$/.test(lines[0] ?? "")
+    ? lines.findIndex((l, k) => k > 0 && /^(---|\.\.\.)\s*$/.test(l))
+    : -1;
+  let fence: string | undefined;
+  for (let i = fmEnd + 1; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (fence !== undefined) {
+      const close = FENCE_CLOSE.exec(line)?.[1];
+      if (close && close[0] === fence[0] && close.length >= fence.length) fence = undefined;
+      continue;
+    }
+    const open = FENCE_OPEN.exec(line)?.[1];
+    if (open) {
+      fence = open;
+      continue;
+    }
     const m = KV.exec(line);
     if (m) {
       const key = norm(m[1] ?? "");

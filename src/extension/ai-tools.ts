@@ -2,11 +2,16 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import {
   checkDocTool,
+  conflictsTool,
   decisionsTool,
+  docsForCodeTool,
+  normalizeRelativeWorkspacePath,
   outlineTool,
   plansTool,
   questionsTool,
+  readingOrderTool,
   searchTool,
+  sectionTool,
   TOOLS,
   type ToolDoc,
   type ToolName,
@@ -27,7 +32,7 @@ export function registerAiTools(inbox: DocsInbox, engine: MarkdownEngine): vscod
   const lm = vscode.lm as Partial<typeof vscode.lm> | undefined;
   if (typeof lm?.registerTool !== "function") return new vscode.Disposable(() => undefined);
   const disposables = TOOLS.map((def) =>
-    lm.registerTool!<{ file?: string; query?: string }>(def.name, {
+    lm.registerTool!<{ file?: string; query?: string; heading?: string }>(def.name, {
       invoke: async (options) => {
         const text = await answer(def.name, options.input, inbox, engine);
         return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(text)]);
@@ -40,7 +45,7 @@ export function registerAiTools(inbox: DocsInbox, engine: MarkdownEngine): vscod
 /** One tool's answer (shared by the Copilot tools; the MCP server has its own file access). */
 export async function answer(
   name: ToolName,
-  input: { file?: string; query?: string } | undefined,
+  input: { file?: string; query?: string; heading?: string } | undefined,
   inbox: DocsInbox,
   engine: MarkdownEngine,
 ): Promise<string> {
@@ -56,11 +61,28 @@ export async function answer(
         return decisionsTool(await inbox.toolDocs());
       case "docmap_search":
         return searchTool(await inbox.toolDocs(), input?.query ?? "");
+      case "docmap_conflicts":
+        return conflictsTool(await inbox.toolDocs());
+      case "docmap_reading_order":
+        return readingOrderTool(await inbox.toolDocs(), now, readConfig().staleDays);
+      case "docmap_docs_for_code": {
+        const rawFile = input?.file ?? "";
+        const normalized = normalizeRelativeWorkspacePath(rawFile);
+        if (!normalized) {
+          return `Invalid path "${rawFile}": pass a relative path inside the workspace.`;
+        }
+        const base = path.posix.basename(normalized);
+        if (/^\.env(?:\.|$)/i.test(base) && !/^\.env\.(?:example|sample|template)$/i.test(base)) {
+          return `Path "${rawFile}" is outside the workspace or refused.`;
+        }
+        return docsForCodeTool(await inbox.toolDocs(), normalized);
+      }
       default: {
         const file = input?.file;
         const doc = await readDoc(file);
         if (!doc) return `No Markdown file "${file ?? ""}" in this workspace.`;
         if (name === "docmap_outline") return outlineTool(doc.doc, engine);
+        if (name === "docmap_section") return sectionTool(doc.doc, input?.heading ?? "", engine);
         return checkDocTool(doc.doc, (p) =>
           [path.resolve(doc.root, p), path.resolve(path.dirname(doc.abs), p)].some((x) =>
             existsConfinedPath(x, doc.root),

@@ -1,5 +1,65 @@
 # What's new
 
+## 3.4.3 — Docs for a code file (agent tool), template hints for agents & a calmer Quick Launch
+
+- **New agent tool `docmap_docs_for_code`:** give it a code file and your agent gets the docs that mention it, with line numbers and snippets. It's the same answer as "Docs That Mention This File" in VS Code, so agents see the design doc before they change the code. docmap's agent tools are now 10.
+- **Agents get the template hints too.** "Write Doc Map for Agents" now creates `docs/templates/<kind>.md` files with each section's hint, including for MADR, Spec Kit, Google design docs and arc42. AGENTS.md points to them instead of listing sections, so it gets shorter. It lists the files before writing, and never changes a template that already exists.
+- **Calmer Quick Launch:** group headings in capitals, no grey text after each entry. The descriptions show when you hover.
+- **Chrome extension 3.4.3:** picks up the shared reading and outline fixes since 3.3.2.
+
+## 3.4.2 — "Just me / My team" templates, Build log, safer AI answers & leaner agent tools
+
+- **New Doc from Template asks once: "Just me" or "My team".** Just me shows a short list (Status, Feature handover, Decision record, Runbook, Build log, and "More…"); My team shows every template. Change it any time with the `docmap.projectAudience` setting.
+- **New Build log template** (`docs/build-log.md`): a dated diary of what was built, newest entry first, with today's date filled in.
+- **Two new prompts: Record This Session and Catch Me Up.** Hand your AI a prompt to add today's entry to the build log and status, or to brief you on everything since a date you pick.
+- **AI answers can be stopped and no longer hang.** A Stop button shows while your model answers; an answer that stalls or runs too long ends on its own and says so.
+- **Agent tools (docmap-mcp) stay small on big projects.** Answers are capped at about 3,000 tokens, say when they were shortened, and say when a very large project was only partly scanned.
+- **Fewer false alarms.** Conflict and missing-file checks now ignore code examples and the settings block at the top of a doc.
+- **Fixes:** reading order counts links between docs in subfolders; links in decision and search answers work when file names have spaces or brackets; "We decided to…" decisions are kept whole; dates use your local calendar day everywhere.
+- **Quick Launch is grouped** into sections you can fold.
+
+## 3.4.1 — 2026+ SDLC templates, Organise Existing Docs hub, MCP Agent Picker & Doc Atlas auto-linking
+
+- **2026+ Open-Source Aligned SDLC Templates (`New Doc from Template`):** aligns **`DESIGN.md`** to Google's open-sourced `DESIGN.md` spec (YAML design tokens + canonical H2 order), **Feature spec** to GitHub Spec Kit (`Given/When/Then` scenarios, `FR-001`, `SC-001`, `Clarifications`), and **Decision record** to **MADR 4.0**. Adds **Product brief**, **Session status / handoff** (`STATUS.md`), and **Product / feature handover**, streamlined into **14 non-overlapping templates** across 4 stages (`Setup`, `Define`, `Build`, `Handover`) with a post-create toast offering **Fill from code with AI** and **Draft with AI (interview)**.
+- **Guided `Organise Existing Project Docs…` hub (`docmap.organiseDocs`):** adds a 4-step live-checked workflow in Quick Launch and the Command Palette to (1) audit & triage existing docs (propose only), (2) generate missing core memory docs (`docs/architecture.md`, `STATUS.md`, `STRUCTURE.md`, `DESIGN.md`) with a combined AI fill prompt, (3) restructure messy docs into clean templates, and (4) lock in AI Agent Setup.
+- **Reorganized MCP Agent Setup picker:** groups clients under 3 compact badges (`AI agents`, `Other MCP`, `Agent skill`), bubbles the current editor (`· this editor`) to the top, and covers Antigravity, OpenAI Codex, GitHub Copilot, Claude Code, Cursor, Windsurf, Gemini CLI, Claude Desktop (`npx`), generic `mcp.json`, raw server command, and `SKILL.md`.
+- **Doc Atlas auto-linking in AI fill/interview prompts:** instructs AI agents filling or drafting docs to use relative Markdown links (`[Title](path.md)`) and backtick code references so Doc Atlas flowcharts and clickable code boxes wire themselves up automatically.
+
+## 3.4.0 — Antigravity/Codex/Cursor skills & slash commands + strictly read-only MCP binary
+
+- **Multi-agent slash commands & skills (Step 4):** expands **Add Markdown prompts as slash commands / skills** to support **Antigravity, OpenAI Codex & Agent Skills** (`.agents/skills/<name>/SKILL.md`), **Cursor** (`.cursor/commands/*.md`), **GitHub Copilot** (`.github/prompts/*.prompt.md`), and **Claude Code** (`.claude/commands/*.md`), auto-selecting the right default for the current editor and showing `/summary`-style command hints and usage guidance.
+- **Strictly read-only `docmap-mcp` binary:** removes `--install-skill` (and all `writeFileSync`/`mkdirSync` calls) from `docmap-mcp.mjs` so the MCP server binary is 100% read-only (keeping `--print-skill`, `--version`, and `--help`) and never triggers supply-chain file-write warnings.
+- **Explicitly optional MCP setup:** labels Step 5 in AI Agent Setup as `(optional)` and clarifies that docmap only copies config snippets and never auto-installs an MCP server.
+
+## 3.3.9 — Dismiss AI Setup & prompt pickers cleanly on click-outside
+
+- **Fixes sticky QuickPicks:** removes `ignoreFocusOut: true` from AI Agent Setup, MCP Tools setup, Add Markdown Prompts, Ask My AI Agent, and Rule Pointers pickers so clicking anywhere outside dismisses them normally, while yielding briefly before opening **AI Agent Setup** from the Quick Launch sidebar so the tree view click never closes it.
+
+## 3.3.8 — Show Rule Pointers status checkmark in AI Agent Setup
+
+- **AI Agent Setup Step 3 status:** shows `✓ 3. Point other AI tools to AGENTS.md` (`all 5 tools already point to AGENTS.md`) when all pointer files already reference `AGENTS.md`, or `N/5 done` when partially set up.
+
+## 3.3.7 — Skip no-op Doc Map edits and show Doc Map status in AI Agent Setup
+
+- **AI Agent Setup status checkmark for Doc Map:** Step 2 now shows `✓ 2. Refresh Doc Map in AGENTS.md` (`already in AGENTS.md`) when a Doc Map block already exists.
+- **No-op detection in `Write Doc Map for Agents`:** when the refreshed Doc Map is identical to what is already in `AGENTS.md`, docmap shows *"Doc map in AGENTS.md is already up to date — nothing changed."* instead of marking the file unsaved.
+
+## 3.3.6 — Fix Docs Inbox glob error on root rule files
+
+- **Fixes `error parsing glob` in Docs Inbox:** replaces the nested-brace `findFiles` glob (rejected by ripgrep) with `**/*.{md,markdown,mdc}` plus direct `stat` checks for root `.cursorrules` and `.windsurfrules`.
+
+## 3.3.5 — Keep AI Agent Setup and prompt pickers open when launched from sidebar
+
+- **Fixes QuickPick flash/dismissal:** adds `ignoreFocusOut: true` to **Set Up Project for AI Agents…**, **Set Up docmap Tools for My Agent (MCP)…**, **Add Markdown Prompts**, and **Ask My AI Agent** pickers so clicking them from the Quick Launch sidebar never dismisses the menu when the tree view takes focus.
+
+## 3.3.4 — Unified AI Agent Setup, 9 MCP/Copilot tools, Cursor/Windsurf rules, and review chip
+
+- **Unified AI Agent Setup hub (`docmap.setupAgents`):** one guided QuickPick reachable from Quick Launch, the Command Palette, and the walkthrough chaining `AGENTS.md`, Doc Map, Rule Pointers, Slash Prompts, and MCP Tools + `SKILL.md`.
+- **3 new read-only MCP & Copilot tools (6 → 9) + upgraded outputs:** adds `docmap_section`, `docmap_conflicts`, and `docmap_reading_order`; `docmap_outline` now reports line ranges and word counts; `docmap_plans`, `docmap_decisions`, and `docmap_search` include explicit truncation notices.
+- **Expanded MCP setup & multi-agent support:** decouples external MCP setup from `docmap.ai.tools` and adds snippets for Antigravity (`mcp_config.json`), Claude Desktop / `npx -y docmap-mcp`, and `--install-skill`. Expands Rule Pointers to **Cursor** (`.cursor/rules/agents.mdc`) and **Windsurf** (`.windsurfrules`).
+- **Cleaner `AGENTS.md`, prompt subset picker & Docs Inbox Cursor rules:** omits YAML front matter from the `AGENTS.md` template, seeds missing `AGENTS.md` when writing the Doc Map, lets users pick which slash prompts to install (5 essentials pre-selected), and shows `.cursor/rules/*`, `.cursorrules`, and `.windsurfrules` under **Agent instructions** without exposing other dot-folders.
+- **Preview & Chrome UX polish:** surfaces a **`✉ Send review to AI (N)`** chip in the preview toolbar when comments/marks are pending, promotes **Copy for My AI** (`docmap.copyForAgent`) to the Command Palette, labels AI Level 1 prompts in `Ask My AI`, and quotes document text in Chrome's copy-only `readable` and `onePager` prompts.
+
 ## 3.3.3 — Default preview mode, 1-click Source button, outline click fix, and single help site
 
 - **Preview by default for `.md` / `.markdown` files:** opening any Markdown file now launches directly in docmap's clean Preview tab (`priority: "default"`), with a visible **✎ Source** button right in the top bar (plus `Ctrl+Alt+V`) to switch to raw text anytime, and a `docmap.openPreviewByDefault` setting to opt back into raw text by default.

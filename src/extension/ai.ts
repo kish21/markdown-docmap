@@ -1,7 +1,8 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { answers, PROMPTS, type PromptContext, type PromptId } from "../core/agent/prompts";
-import { INTERNAL_LIMITS } from "../core/config/config";
+import { localDateTime } from "../core/authoring/templates";
+import { INTERNAL_LIMITS, INTERNAL_TIMINGS } from "../core/config/config";
 import { claimsIn } from "../core/trust/claims";
 import { resolveConfinedFile } from "./links";
 import { log } from "./log";
@@ -53,49 +54,125 @@ export async function answerHere(id: PromptId, prompt: string, ctx: PromptContex
   const head = [
     `# ${label}${ctx.file ? ` — \`${ctx.file}\`` : ""}`,
     "",
-    `_Answered by **${model.name}** (your model, through VS Code) · ${new Date().toISOString().slice(0, 16).replace("T", " ")}. Sent: this prompt and the quoted text${context.files.length ? ` and ${context.files.map((f) => `\`${f}\``).join(", ")}` : ""} — nothing else. AI can be wrong: check before you act._`,
+    `_Answered by **${model.name}** (your model, through VS Code) · ${localDateTime()}. Sent: this prompt and the quoted text${context.files.length ? ` and ${context.files.map((f) => `\`${f}\``).join(", ")}` : ""} — nothing else. AI can be wrong: check before you act._`,
     "",
     "---",
     "",
   ].join("\n");
   const cancel = new vscode.CancellationTokenSource();
-  try {
-    const response = await model.sendRequest(
-      [vscode.LanguageModelChatMessage.User(`${prompt}${context.text}`)],
-      { justification: "docmap answers the Markdown prompt you chose, on a page beside your document." },
-      cancel.token,
-    );
-    let answer = "";
-    let shown = false;
-    let last = 0;
-    const show = async (done: boolean) => {
-      const doc = await writeReport(`AI — ${label}`, `${head}${answer}${done ? "" : "\n\n_…writing_"}\n`);
-      if (!shown) {
-        shown = true;
-        openPage?.(doc);
-      }
-    };
-    await show(false);
-    for await (const part of response.text) {
-      answer += part;
-      if (Date.now() - last > 250) {
-        last = Date.now();
-        await show(false);
-      }
+  let answer = "";
+  let shown = false;
+  const show = async (footer: string) => {
+    const doc = await writeReport(`AI — ${label}`, `${head}${answer}${footer}\n`);
+    if (!shown) {
+      shown = true;
+      openPage?.(doc);
     }
-    await show(true);
-    return true;
-  } catch (error) {
-    const why =
-      error instanceof vscode.LanguageModelError ? `${error.code}: ${error.message}` : String(error);
-    log().warn(`answer with my model failed (${why}) — handing the prompt to the agent`);
-    void vscode.window.showWarningMessage(
-      `Your model could not answer (${why}). The prompt goes to your agent instead.`,
-    );
-    return false;
-  } finally {
-    cancel.dispose();
-  }
+  };
+  const stopFooter = (reason: "cancelled" | "timeout") =>
+    reason === "cancelled" ? "\n\n_Stopped by you._" : "\n\n_Timed out — the model stopped responding._";
+
+  return vscode.window.withProgress(
+    {
+      location: vscode.ProgressLocation.Notification,
+      title: `Answering with ${model.name}…`,
+      cancellable: true,
+    },
+    async (_progress, userToken) => {
+      type StopReason = "cancelled" | "timeout";
+      let stopReason: StopReason | undefined;
+      let stallTimer: ReturnType<typeof setTimeout> | undefined;
+      let totalTimer: ReturnType<typeof setTimeout> | undefined;
+      let resolveStopped: ((reason: StopReason) => void) | undefined;
+      const stopped = new Promise<StopReason>((resolve) => {
+        resolveStopped = resolve;
+      });
+
+      const clearTimers = () => {
+        if (stallTimer) clearTimeout(stallTimer);
+        if (totalTimer) clearTimeout(totalTimer);
+        stallTimer = undefined;
+        totalTimer = undefined;
+      };
+      const stop = (reason: StopReason) => {
+        if (stopReason) return;
+        stopReason = reason;
+        clearTimers();
+        cancel.cancel();
+        resolveStopped?.(reason);
+      };
+      const resetStallTimer = () => {
+        if (stallTimer) clearTimeout(stallTimer);
+        stallTimer = setTimeout(() => stop("timeout"), INTERNAL_TIMINGS.aiStallTimeoutMs);
+      };
+
+      const userSub = userToken.onCancellationRequested(() => stop("cancelled"));
+      totalTimer = setTimeout(() => stop("timeout"), INTERNAL_TIMINGS.aiTotalTimeoutMs);
+      resetStallTimer();
+
+      const STOPPED = Symbol("stopped");
+      const raceStop = <T>(p: Promise<T>): Promise<T | typeof STOPPED> =>
+        Promise.race([p, stopped.then((): typeof STOPPED => STOPPED)]);
+
+      let iterator: AsyncIterator<string> | undefined;
+      try {
+        await show("\n\n_…writing_");
+        const response = await raceStop(
+          Promise.resolve(
+            model.sendRequest(
+              [vscode.LanguageModelChatMessage.User(`${prompt}${context.text}`)],
+              {
+                justification:
+                  "docmap answers the Markdown prompt you chose, on a page beside your document.",
+              },
+              cancel.token,
+            ),
+          ),
+        );
+        if (response === STOPPED) {
+          await show(stopFooter(stopReason ?? "timeout"));
+          return true;
+        }
+        iterator = response.text[Symbol.asyncIterator]();
+        let last = 0;
+        while (!stopReason) {
+          resetStallTimer();
+          const step = await raceStop(iterator.next());
+          if (step === STOPPED) break;
+          if (step.done) break;
+          answer += step.value;
+          if (Date.now() - last > INTERNAL_TIMINGS.aiFlushGapMs) {
+            last = Date.now();
+            await show("\n\n_…writing_");
+          }
+        }
+        if (stopReason) {
+          void iterator.return?.().catch(() => {});
+          await show(stopFooter(stopReason));
+          return true;
+        }
+        await show("");
+        return true;
+      } catch (error) {
+        if (stopReason) {
+          void iterator?.return?.().catch(() => {});
+          await show(stopFooter(stopReason));
+          return true;
+        }
+        const why =
+          error instanceof vscode.LanguageModelError ? `${error.code}: ${error.message}` : String(error);
+        log().warn(`answer with my model failed (${why}) — handing the prompt to the agent`);
+        void vscode.window.showWarningMessage(
+          `Your model could not answer (${why}). The prompt goes to your agent instead.`,
+        );
+        return false;
+      } finally {
+        clearTimers();
+        userSub?.dispose?.();
+        cancel.dispose();
+      }
+    },
+  );
 }
 
 /** The reader's chosen model family (docmap.ai.model), else a Copilot model, else any model. */

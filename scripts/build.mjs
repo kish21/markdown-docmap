@@ -1,12 +1,20 @@
 // Bundles the three runtimes (ADR-0001, ADR-0004). Usage: node scripts/build.mjs [--watch] [--tests]
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { glob } from "node:fs/promises";
 import * as esbuild from "esbuild";
 
+const pkgVersion = JSON.parse(readFileSync("package.json", "utf8")).version;
 const watch = process.argv.includes("--watch");
 const tests = process.argv.includes("--tests");
 const mcpOnly = process.argv.includes("--mcp-only");
-const common = { bundle: true, sourcemap: true, minify: !watch, logLevel: "info", target: "es2022" };
+const common = {
+  bundle: true,
+  sourcemap: true,
+  minify: !watch,
+  logLevel: "info",
+  target: "es2022",
+  define: { __DOCMAP_VERSION__: JSON.stringify(pkgVersion) },
+};
 
 const mcpBuilds = [
   // 3.0 AI level 2: the local MCP server agents start themselves (Node, no vscode)

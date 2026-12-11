@@ -171,9 +171,34 @@ export const COMMAND_GUIDE: readonly GuideGroup[] = [
         what: "Summarise, make it easy to read, build from it, fill it in, check it… as a prompt for your AI.",
       },
       {
+        command: "docmap.copyForAgent",
+        label: "Copy for My AI (This Doc + Linked Docs)",
+        what: "Copy this doc plus any linked docs you pick as one text with a word/token estimate.",
+      },
+      {
         command: "docmap.sendReview",
         label: "Send My Review to My AI Agent",
         what: "Your section marks and comments on the text, as one prompt.",
+      },
+      {
+        command: "docmap.setupAgents",
+        label: "Set Up Project for AI Agents",
+        what: "Guided hub: AGENTS.md, Doc Map, rule pointers for other AI tools, slash prompts, and MCP tools.",
+      },
+      {
+        command: "docmap.organiseDocs",
+        label: "Organise Existing Project Docs",
+        what: "Guided 4-step cleanup for an existing repo: audit messy docs, generate missing memory docs from code, restructure, and lock in AI setup.",
+      },
+      {
+        command: "docmap.recordSession",
+        label: "Record This Session",
+        what: "Hand your AI a prompt to add a dated entry to docs/build-log.md and update STATUS.md and docs/features/ if they exist.",
+      },
+      {
+        command: "docmap.catchMeUp",
+        label: "Catch Me Up",
+        what: "Pick a date and hand your AI a prompt to brief you from docs/build-log.md, STATUS.md, features, decisions and git.",
       },
       {
         command: "docmap.writeDocMap",
@@ -183,7 +208,7 @@ export const COMMAND_GUIDE: readonly GuideGroup[] = [
       {
         command: "docmap.addRulePointers",
         label: "Point Other AI Tools to AGENTS.md",
-        what: "One line in Claude's and Copilot's rule files, so every tool reads the same rules.",
+        what: "One line in Claude, Copilot, Gemini, Cursor, and Windsurf rule files, so every tool reads the same rules.",
       },
       {
         command: "docmap.addPrompts",
@@ -193,7 +218,7 @@ export const COMMAND_GUIDE: readonly GuideGroup[] = [
       {
         command: "docmap.setupAgentTools",
         label: "Set Up docmap Tools for My Agent (MCP)",
-        what: "Let your agent read docmap's checks itself (off until you set it up).",
+        what: "Give your agent docmap's 10 read-only tools and Agent Skill (SKILL.md) over local MCP.",
       },
     ],
   },

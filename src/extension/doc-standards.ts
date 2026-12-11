@@ -1,6 +1,14 @@
 import * as vscode from "vscode";
+import { docTemplate, docType, localDate } from "../core/authoring/templates";
 import { INTERNAL_TIMINGS } from "../core/config/config";
-import { type DocMapEntry, docMapSection, importsAgents, withDocMap } from "../core/insights/doc-map";
+import {
+  type DocMapEntry,
+  importsAgents,
+  isDocmapTemplate,
+  planDocMap,
+  templatePathForKind,
+  withDocMap,
+} from "../core/insights/doc-map";
 import {
   type Comparison,
   compare,
@@ -102,7 +110,7 @@ export async function findTeamFormat(
 ): Promise<TeamFormat | undefined> {
   const folder = dirOf(rel);
   const template = await teamTemplate(root, kind, folder);
-  if (template) return formatFromTemplate(template.rel, template.text);
+  if (template && !isDocmapTemplate(template.text)) return formatFromTemplate(template.rel, template.text);
   return siblingFormat(root, kind, folder, rel);
 }
 
@@ -266,10 +274,15 @@ export async function docMapEntries(root: vscode.Uri): Promise<DocMapEntry[]> {
       // one file at a fixed place (DESIGN.md): is it there, and does the team have its own template?
       const there = (await readText(join(root, info.single))) !== undefined;
       const template = await teamTemplate(root, info.kind, undefined);
+      const isGenerated = template !== undefined && isDocmapTemplate(template.text);
       entries.push({
         kind: info.kind,
         count: there ? 1 : 0,
-        team: template ? { from: template.rel, headings: sectionHeadings(template.text) } : undefined,
+        team:
+          template && !isGenerated
+            ? { from: template.rel, headings: sectionHeadings(template.text) }
+            : undefined,
+        templateFile: isGenerated ? template.rel : undefined,
       });
       continue;
     }
@@ -287,14 +300,22 @@ export async function docMapEntries(root: vscode.Uri): Promise<DocMapEntry[]> {
     }
     const inFolder = folder ? docs.filter((d) => d.startsWith(`${folder}/`)).length : 0;
     const template = await teamTemplate(root, info.kind, folder);
-    const team = template
-      ? { from: template.rel, headings: sectionHeadings(template.text) }
-      : folder
-        ? await siblingFormat(root, info.kind, folder).then((t) =>
-            t ? { from: t.from, headings: t.parts.map((p) => p.heading) } : undefined,
-          )
-        : undefined;
-    entries.push({ kind: info.kind, folder, count: folder ? inFolder : docs.length, team });
+    const isGenerated = template !== undefined && isDocmapTemplate(template.text);
+    const team =
+      template && !isGenerated
+        ? { from: template.rel, headings: sectionHeadings(template.text) }
+        : folder
+          ? await siblingFormat(root, info.kind, folder).then((t) =>
+              t ? { from: t.from, headings: t.parts.map((p) => p.heading) } : undefined,
+            )
+          : undefined;
+    entries.push({
+      kind: info.kind,
+      folder,
+      count: folder ? inFolder : docs.length,
+      team,
+      templateFile: isGenerated && !team ? template.rel : undefined,
+    });
   }
   return entries;
 }
@@ -312,23 +333,51 @@ async function caughtUpWithDisk(doc: vscode.TextDocument): Promise<void> {
   }
 }
 
+export interface WriteDocMapOptions {
+  /** Show confirmation dialog before creating template files (default true; tests may pass false). */
+  readonly confirm?: boolean;
+}
+
+const encoder = new TextEncoder();
+
 /**
- * The command: the doc map into AGENTS.md (made if missing) and into CLAUDE.md when it exists and does not already
- * import AGENTS.md. Only the part between docmap's markers changes; the files are left unsaved, open, for review.
+ * The command: writes template files with section hints into `docs/templates/<kind>.md` (never overwriting
+ * existing files) and puts the doc map into AGENTS.md (made if missing) and CLAUDE.md when it exists and
+ * does not already import AGENTS.md. Only the part between docmap's markers changes; AGENTS.md / CLAUDE.md
+ * are left unsaved, open, for review.
  */
-export async function writeDocMap(): Promise<{ files: string[]; section: string } | undefined> {
-  const root = vscode.workspace.workspaceFolders?.[0]?.uri;
+export async function writeDocMap(
+  opts: WriteDocMapOptions = {},
+): Promise<{ files: string[]; templates: string[]; section: string } | undefined> {
+  const folder =
+    (vscode.window.activeTextEditor &&
+      vscode.workspace.getWorkspaceFolder(vscode.window.activeTextEditor.document.uri)) ??
+    vscode.workspace.workspaceFolders?.[0];
+  const root = folder?.uri;
   if (!root) {
     void vscode.window.showInformationMessage("Open a folder first: the doc map describes its docs.");
     return undefined;
   }
-  const section = docMapSection(await docMapEntries(root));
+  const entries = await docMapEntries(root);
+  const existingTemplates = new Set<string>();
+  for (const e of entries) {
+    const rel = e.templateFile ?? templatePathForKind(e.kind);
+    const exists = await vscode.workspace.fs.stat(join(root, rel)).then(
+      () => true,
+      () => false,
+    );
+    if (exists) existingTemplates.add(rel);
+  }
+  const plan = planDocMap(entries, existingTemplates);
+  const section = plan.section;
+
   const targets = ["AGENTS.md"];
   const claude = await readText(join(root, "CLAUDE.md"));
   if (claude !== undefined && !importsAgents(claude)) targets.push("CLAUDE.md");
 
   const edit = new vscode.WorkspaceEdit();
   const docs: vscode.Uri[] = [];
+  const changedNames: string[] = [];
   for (const name of targets) {
     const uri = join(root, name);
     const exists = await vscode.workspace.fs.stat(uri).then(
@@ -338,21 +387,74 @@ export async function writeDocMap(): Promise<{ files: string[]; section: string 
     if (exists) {
       const doc = await vscode.workspace.openTextDocument(uri);
       await caughtUpWithDisk(doc);
-      const all = new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length));
-      edit.replace(uri, all, withDocMap(doc.getText(), section));
+      const current = doc.getText();
+      const updated = withDocMap(current, section);
+      if (updated === current) continue;
+      const all = new vscode.Range(doc.positionAt(0), doc.positionAt(current.length));
+      edit.replace(uri, all, updated);
     } else {
+      const today = localDate();
+      const starter =
+        name === "AGENTS.md"
+          ? docTemplate(docType("agents"), "Agent instructions", today)
+          : "# Agent instructions\n";
       edit.createFile(uri, { ignoreIfExists: true });
-      edit.insert(uri, new vscode.Position(0, 0), withDocMap("# Agent instructions\n", section));
+      edit.insert(uri, new vscode.Position(0, 0), withDocMap(starter, section));
     }
     docs.push(uri);
+    changedNames.push(name);
   }
-  if (!(await vscode.workspace.applyEdit(edit))) {
-    void vscode.window.showWarningMessage("docmap could not write the doc map (the file may be read-only).");
-    return undefined;
+  if (docs.length === 0 && plan.templatesToCreate.length === 0) {
+    void vscode.window.showInformationMessage(
+      `Doc map in ${targets.join(" and ")} is already up to date — nothing changed.`,
+    );
+    return { files: [], templates: [], section };
   }
-  for (const uri of docs) await vscode.window.showTextDocument(uri, { preview: false });
+  if (opts.confirm !== false && plan.templatesToCreate.length > 0) {
+    const parts: string[] = [];
+    if (changedNames.length > 0) parts.push(`update ${changedNames.join(" and ")}`);
+    parts.push(
+      `create ${plan.templatesToCreate.length} template file${plan.templatesToCreate.length === 1 ? "" : "s"}`,
+    );
+    const detail = plan.templatesToCreate.map((t) => `• ${t.path}`).join("\n");
+    const choice = await vscode.window.showInformationMessage(
+      `Write Doc Map will ${parts.join(" and ")} (existing templates are never changed):\n\n${detail}`,
+      { modal: true },
+      "Write",
+    );
+    if (choice !== "Write") return undefined;
+  }
+  const createdTemplates: string[] = [];
+  if (plan.templatesToCreate.length > 0) {
+    await vscode.workspace.fs.createDirectory(join(root, "docs/templates"));
+    for (const tpl of plan.templatesToCreate) {
+      const uri = join(root, tpl.path);
+      const alreadyThere = await vscode.workspace.fs.stat(uri).then(
+        () => true,
+        () => false,
+      );
+      if (alreadyThere) continue;
+      await vscode.workspace.fs.writeFile(uri, encoder.encode(tpl.content));
+      createdTemplates.push(tpl.path);
+    }
+  }
+  if (docs.length > 0) {
+    if (!(await vscode.workspace.applyEdit(edit))) {
+      void vscode.window.showWarningMessage(
+        "docmap could not write the doc map (the file may be read-only).",
+      );
+      return undefined;
+    }
+    for (const uri of docs) await vscode.window.showTextDocument(uri, { preview: false });
+  }
+  const summary: string[] = [];
+  if (changedNames.length > 0) summary.push(`Doc map written into ${changedNames.join(" and ")}`);
+  if (createdTemplates.length > 0)
+    summary.push(
+      `created ${createdTemplates.length} template${createdTemplates.length === 1 ? "" : "s"} in docs/templates/`,
+    );
   void vscode.window.showInformationMessage(
-    `Doc map written into ${targets.join(" and ")} — review it, then save (Ctrl+S). Nothing else in the file changed.`,
+    `${summary.join(" and ")} — review${changedNames.length > 0 ? ", then save (Ctrl+S)" : ""}.`,
   );
-  return { files: targets, section };
+  return { files: changedNames, templates: createdTemplates, section };
 }

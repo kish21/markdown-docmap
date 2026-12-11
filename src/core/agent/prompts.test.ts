@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { buildPrompt, docFacts, MAX_QUOTE, PROMPTS, promptFile, promptsFor } from "./prompts";
+import {
+  buildPrompt,
+  docFacts,
+  isSlashPrompt,
+  latestBuildLogDate,
+  MAX_QUOTE,
+  PROMPTS,
+  promptFile,
+  promptsFor,
+} from "./prompts";
 
 describe("agent prompts", () => {
   it("every prompt builds, names the file, and has a label", () => {
@@ -105,6 +114,12 @@ describe("agent prompts", () => {
     expect(copilot.content).toMatch(/^---\ndescription: Add a TL;DR at the top/);
     expect(copilot.content).toContain("${file}");
     expect(promptFile(PROMPTS.find((p) => p.id === "continuePlan")!, "claude").name).toBe("continue-plan.md");
+    const agents = promptFile(def, "agents");
+    expect(agents.name).toBe("tldr/SKILL.md");
+    expect(agents.content).toMatch(/^---\nname: tldr\ndescription: Add a TL;DR at the top/);
+    const cursor = promptFile(def, "cursor");
+    expect(cursor.name).toBe("tldr.md");
+    expect(cursor.content).toMatch(/^# Add a TL;DR at the top/);
   });
 });
 
@@ -152,7 +167,13 @@ describe("prompts that fit the doc (#35, #36)", () => {
     const text = buildPrompt("fillDoc", { file: "d.md", emptySections: ["Goals", "Risks"] });
     expect(text).toContain('These sections are empty:\n- "Goals"\n- "Risks"');
     expect(text).toContain("Keep every heading as it is");
+    expect(text).toContain("[Title](path.md)");
+    expect(text).toContain("Doc Atlas");
     expect(text).toContain('goes under "## Open questions"');
+
+    const interview = buildPrompt("interviewDraft", { file: "docs/spec.md" });
+    expect(interview).toContain("[Title](path.md)");
+    expect(interview).toContain("Doc Atlas");
   });
 
   it("'Update this doc to match my change' is offered only with changed code, and names the files (#46)", () => {
@@ -170,5 +191,82 @@ describe("prompts that fit the doc (#35, #36)", () => {
     });
     expect(docFacts("notes/a.md", "---\ntype: spec\n---\n# A\n\n## Why\n\nx\n").docKind).toBe("spec");
     expect(docFacts("notes\\b.md", "# B\n\nText.\n")).toEqual({ docKind: undefined, emptySections: [] });
+  });
+
+  it("readable and onePager quote body text when section is provided (Chrome copy-only mode)", () => {
+    const readableWithBody = buildPrompt("readable", {
+      file: "spec.md",
+      section: { title: "spec.md", text: "# Spec\n\nRaw content here." },
+    });
+    expect(readableWithBody).toContain("Raw content here.");
+    expect(buildPrompt("readable", { file: "spec.md" })).not.toContain("Quoted from the document");
+
+    const onePagerWithBody = buildPrompt("onePager", {
+      file: "spec.md",
+      section: { title: "spec.md", text: "# Spec\n\nKey decision." },
+    });
+    expect(onePagerWithBody).toContain("Key decision.");
+  });
+
+  it("recordSession names docs/build-log.md, STATUS.md, docs/features/, and the 'never invent' rule", () => {
+    const def = PROMPTS.find((p) => p.id === "recordSession");
+    expect(def?.label).toBe("Record this session");
+    expect(def?.scope).toBe("project");
+    expect(promptsFor(["files"], {}).map((p) => p.id)).not.toContain("recordSession");
+    expect(promptsFor(["project"], {}).map((p) => p.id)).toContain("recordSession");
+    const text = buildPrompt("recordSession", {});
+    expect(text).toContain("docs/build-log.md");
+    expect(text).toContain("STATUS.md");
+    expect(text).toContain("docs/features/");
+    expect(text).toMatch(/never invent/i);
+    expect(text).toContain("Open questions");
+  });
+
+  it("catchMeUp includes the date, all required sources, plain-English briefing points, and extracts latest build-log date", () => {
+    const def = PROMPTS.find((p) => p.id === "catchMeUp");
+    expect(def?.label).toBe("Catch me up");
+    expect(def?.scope).toBe("project");
+    expect(promptsFor(["files"], {}).map((p) => p.id)).not.toContain("catchMeUp");
+    expect(promptsFor(["project"], {}).map((p) => p.id)).toContain("catchMeUp");
+    expect(def?.answers).toBe(true);
+    const text = buildPrompt("catchMeUp", { since: "2026-11-01" });
+    expect(text).toContain("2026-11-01");
+    expect(text).toContain("docs/build-log.md");
+    expect(text).toContain("STATUS.md");
+    expect(text).toContain("docs/features/");
+    expect(text).toContain("decision records");
+    expect(text).toContain("git history");
+    expect(text).toContain("not written down");
+    expect(text).toContain("Do not change any file");
+
+    expect(latestBuildLogDate("# Build log\n\n## 2026-12-11\n\n### What was asked\n\n## 2026-12-01\n")).toBe(
+      "2026-12-11",
+    );
+    expect(latestBuildLogDate("# Build log\n\n## YYYY-MM-DD\n")).toBeUndefined();
+  });
+
+  it("recordSession and catchMeUp are installable as skills / slash commands across all agents", () => {
+    const rec = PROMPTS.find((p) => p.id === "recordSession");
+    const catchUp = PROMPTS.find((p) => p.id === "catchMeUp");
+    expect(rec && isSlashPrompt(rec)).toBe(true);
+    expect(catchUp && isSlashPrompt(catchUp)).toBe(true);
+    if (!rec || !catchUp) return;
+
+    const agyRec = promptFile(rec, "agents");
+    expect(agyRec.name).toBe("record-session/SKILL.md");
+    expect(agyRec.content).toContain("docs/build-log.md");
+
+    const agyCatch = promptFile(catchUp, "agents");
+    expect(agyCatch.name).toBe("catch-me-up/SKILL.md");
+    expect(agyCatch.content).toContain("STATUS.md");
+
+    const claudeRec = promptFile(rec, "claude");
+    expect(claudeRec.name).toBe("record-session.md");
+    expect(claudeRec.content).not.toContain("argument-hint:");
+
+    const claudeCatch = promptFile(catchUp, "claude");
+    expect(claudeCatch.name).toBe("catch-me-up.md");
+    expect(claudeCatch.content).toContain("argument-hint: [YYYY-MM-DD]");
+    expect(claudeCatch.content).toContain("$ARGUMENTS");
   });
 });

@@ -36,6 +36,7 @@ describe("resolveConfig", () => {
         liveBrowser: false,
         skipFolders: [" archive ", "", 3, "docs/old"],
         includeFolders: [".claude"],
+        projectAudience: "solo",
       }),
     ).toEqual({
       updateDebounceMs: 50,
@@ -62,6 +63,7 @@ describe("resolveConfig", () => {
       liveBrowser: false,
       skipFolders: ["archive", "docs/old"],
       includeFolders: [".claude"],
+      projectAudience: "solo",
     });
   });
   it("rejects nonsense and falls back", () => {
@@ -80,6 +82,7 @@ describe("resolveConfig", () => {
         agentTarget: "email",
         writingHelpers: "on",
         liveBrowser: "sometimes",
+        projectAudience: "everyone",
       }),
     ).toEqual(DEFAULT_CONFIG);
   });

@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { buildPrompt, docFacts, type PromptId } from "../core/agent/prompts";
+import { localDate } from "../core/authoring/templates";
 import { INTERNAL_LIMITS, INTERNAL_TIMINGS } from "../core/config/config";
 import { analyze, type DocFacts, openTasks } from "../core/insights/analyze";
 import { type AtlasGraph, type AtlasInput, atlasGraph } from "../core/insights/atlas-graph";
@@ -55,7 +56,7 @@ import { log } from "./log";
 import type { NotesStore } from "./notes";
 import { repoFactsFor } from "./repo-facts";
 import { writeReport } from "./reports";
-import { leftOut, readConfig } from "./settings";
+import { DOC_EXCLUDE_GLOB, leftOut, readConfig } from "./settings";
 
 /**
  * The Docs Inbox (2.0): every Markdown file in the workspace, sorted into what needs the reader — changed since they
@@ -64,6 +65,7 @@ import { leftOut, readConfig } from "./settings";
  */
 
 const GLOB = "**/*.{md,markdown,mdc}";
+const ROOT_RULE_FILES = [".cursorrules", ".windsurfrules"] as const;
 /** #43: workspace-state key for when docmap first read this project (ms since epoch). */
 const BASELINE_KEY = "docmap.inboxBaseline";
 /** 3.3.0: compact workspaceState reload cache key (metadata only, never raw file text, bounded by entries + bytes). */
@@ -182,7 +184,14 @@ export class DocsInbox implements vscode.TreeDataProvider<Node>, vscode.Disposab
   private stale = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly disposables: vscode.Disposable[] = [];
-  view: vscode.TreeView<Node> | undefined;
+  private _view: vscode.TreeView<Node> | undefined;
+  get view(): vscode.TreeView<Node> | undefined {
+    return this._view;
+  }
+  set view(v: vscode.TreeView<Node> | undefined) {
+    this._view = v;
+    if (v && this.files.length > 0) this.updateViewChrome();
+  }
   /** #43: groups the reader asked to see in full ("Show all"), for this window. */
   private readonly showAll = new Set<GroupKind>();
   /** #53: per-file scan cache keyed by uri string, validated by (mtime, size, staleDays). */
@@ -197,7 +206,8 @@ export class DocsInbox implements vscode.TreeDataProvider<Node>, vscode.Disposab
   ) {
     this.hydrateFromCache();
     const watcher = vscode.workspace.createFileSystemWatcher(GLOB);
-    const later = () => {
+    const later = (uri: vscode.Uri) => {
+      if (leftOut(uri)) return;
       clearTimeout(this.timer);
       // a closed inbox does not read the workspace after every save: it is marked stale and reads when opened
       if (!this.view?.visible) {
@@ -380,110 +390,174 @@ export class DocsInbox implements vscode.TreeDataProvider<Node>, vscode.Disposab
   private async doScan(): Promise<void> {
     const started = Date.now();
     const config = readConfig();
-    // files.exclude applies (undefined); dependency, build and tool (dot-)folders are left out everywhere (#44)
-    const found = (await vscode.workspace.findFiles(GLOB, undefined, INTERNAL_LIMITS.folderMapFiles)).filter(
-      (u) => !leftOut(u, config),
-    );
-    this.stale = false;
-    // #43: the first time docmap reads this project, the files already there count as known (not "New")
-    if (this.memory && this.memory.get<number>(BASELINE_KEY) === undefined)
-      await this.memory.update(BASELINE_KEY, started);
-
-    // #53: stream one file at a time, cap per-file and total bytes, reuse (mtime, size) cache, and yield between files
-    const maxFileBytes = Math.min(config.largeFileBytes, INTERNAL_LIMITS.inboxMaxFileBytes);
-    const decoder = new TextDecoder();
-    const entries: { uri: vscode.Uri; rel: string; normPath: string; scan: CachedFileScan }[] = [];
-    const activeKeys = new Set<string>();
-    let bytesScanned = 0;
-    let cachedCount = 0;
-    let skippedLargeCount = 0;
-
-    for (const uri of found) {
-      try {
-        const stat = await vscode.workspace.fs.stat(uri);
-        const key = uri.toString();
-        const rel = relativePath(uri);
-        activeKeys.add(key);
-
-        let scan = this.scanCache.get(key);
-        if (
-          scan &&
-          scan.mtime === stat.mtime &&
-          scan.size === stat.size &&
-          scan.staleDays === config.staleDays
-        ) {
-          cachedCount++;
-        } else {
-          const oversized = stat.size > maxFileBytes;
-          const overBudget = !oversized && bytesScanned + stat.size > INTERNAL_LIMITS.inboxTotalScanBytes;
-          if (oversized || overBudget) {
-            skippedLargeCount++;
-            scan = {
-              mtime: stat.mtime,
-              size: stat.size,
-              staleDays: config.staleDays,
-              facts: EMPTY_FACTS,
-              hash: fnv1a(`${stat.mtime}:${stat.size}`),
-              signature: undefined,
-              keyFacts: [],
-              items: [],
-              paths: [],
-              claims: [],
-              codeSpans: [],
-              skippedLarge: true,
-            };
-            if (oversized) this.scanCache.set(key, scan);
-          } else {
-            bytesScanned += stat.size;
-            const text = decoder.decode(await vscode.workspace.fs.readFile(uri));
-            const doc = docRow(text, rel, stat.mtime, started, config.staleDays);
-            const hardReason = hardToRead(text);
-            scan = {
-              mtime: stat.mtime,
-              size: stat.size,
-              staleDays: config.staleDays,
-              facts: analyze(text),
-              hash: fnv1a(text),
-              signature: signature(text),
-              keyFacts: keyFacts(text),
-              items: docItems(text),
-              paths: pathMentions(text),
-              claims: claimsIn(text),
-              codeSpans: codeSpans(text),
-              ...(hardReason ? { hardToRead: hardReason } : {}),
-              docRow: doc,
-              ...(doc.isPlan ? { plan: doc } : {}),
-            };
-            this.scanCache.set(key, scan);
+    const cold = this.files.length === 0;
+    if (this._view) {
+      this._view.message = cold
+        ? "Scanning local Markdown files (stays on this computer)…"
+        : "Checking local docs for changes…";
+    }
+    try {
+      // Skip dependency, build, and cache folders at the crawler level before leftOut() filters dot/custom folders (#44)
+      const found = (
+        await vscode.workspace.findFiles(GLOB, DOC_EXCLUDE_GLOB, INTERNAL_LIMITS.folderMapFiles)
+      ).filter((u) => !leftOut(u, config));
+      const seenFound = new Set(found.map((u) => u.toString()));
+      for (const folder of vscode.workspace.workspaceFolders ?? []) {
+        for (const ruleFile of ROOT_RULE_FILES) {
+          const uri = vscode.Uri.joinPath(folder.uri, ruleFile);
+          if (seenFound.has(uri.toString()) || leftOut(uri, config)) continue;
+          const isFile = await vscode.workspace.fs.stat(uri).then(
+            (s) => s.type === vscode.FileType.File,
+            () => false,
+          );
+          if (isFile) {
+            seenFound.add(uri.toString());
+            found.push(uri);
           }
         }
-        entries.push({ uri, rel, normPath: path.normalize(uri.fsPath), scan });
-      } catch {
-        // file disappeared or unreadable
       }
-      await yieldToEventLoop();
+      this.stale = false;
+      // #43: the first time docmap reads this project, the files already there count as known (not "New")
+      if (this.memory && this.memory.get<number>(BASELINE_KEY) === undefined)
+        await this.memory.update(BASELINE_KEY, started);
+
+      // #53: batch stat() metadata calls, stream readFile() one at a time, cap per-file/total bytes, reuse (mtime, size) cache
+      const maxFileBytes = Math.min(config.largeFileBytes, INTERNAL_LIMITS.inboxMaxFileBytes);
+      const decoder = new TextDecoder();
+      const entries: { uri: vscode.Uri; rel: string; normPath: string; scan: CachedFileScan }[] = [];
+      const activeKeys = new Set<string>();
+      const prevKeys = new Set(this.files.map((f) => f.id));
+      let bytesScanned = 0;
+      let cachedCount = 0;
+      let skippedLargeCount = 0;
+      let anyUpdated = false;
+      let lastProgressAt = started;
+      const statBatch = INTERNAL_LIMITS.ioConcurrency;
+
+      for (let i = 0; i < found.length; i += statBatch) {
+        const chunk = found.slice(i, i + statBatch);
+        const stats = await Promise.all(
+          chunk.map(async (uri) => ({
+            uri,
+            stat: await vscode.workspace.fs.stat(uri).then(undefined, () => undefined),
+          })),
+        );
+        let chunkHadRead = false;
+        for (const { uri, stat } of stats) {
+          if (!stat) continue;
+          try {
+            const key = uri.toString();
+            const rel = relativePath(uri);
+            activeKeys.add(key);
+
+            let scan = this.scanCache.get(key);
+            if (
+              scan &&
+              scan.mtime === stat.mtime &&
+              scan.size === stat.size &&
+              scan.staleDays === config.staleDays
+            ) {
+              cachedCount++;
+            } else {
+              anyUpdated = true;
+              const oversized = stat.size > maxFileBytes;
+              const overBudget = !oversized && bytesScanned + stat.size > INTERNAL_LIMITS.inboxTotalScanBytes;
+              if (oversized || overBudget) {
+                skippedLargeCount++;
+                scan = {
+                  mtime: stat.mtime,
+                  size: stat.size,
+                  staleDays: config.staleDays,
+                  facts: EMPTY_FACTS,
+                  hash: fnv1a(`${stat.mtime}:${stat.size}`),
+                  signature: undefined,
+                  keyFacts: [],
+                  items: [],
+                  paths: [],
+                  claims: [],
+                  codeSpans: [],
+                  skippedLarge: true,
+                };
+                if (oversized) this.scanCache.set(key, scan);
+              } else {
+                bytesScanned += stat.size;
+                const text = decoder.decode(await vscode.workspace.fs.readFile(uri));
+                const doc = docRow(text, rel, stat.mtime, started, config.staleDays);
+                const hardReason = hardToRead(text);
+                scan = {
+                  mtime: stat.mtime,
+                  size: stat.size,
+                  staleDays: config.staleDays,
+                  facts: analyze(text),
+                  hash: fnv1a(text),
+                  signature: signature(text),
+                  keyFacts: keyFacts(text),
+                  items: docItems(text),
+                  paths: pathMentions(text),
+                  claims: claimsIn(text),
+                  codeSpans: codeSpans(text),
+                  ...(hardReason ? { hardToRead: hardReason } : {}),
+                  docRow: doc,
+                  ...(doc.isPlan ? { plan: doc } : {}),
+                };
+                this.scanCache.set(key, scan);
+                chunkHadRead = true;
+                await yieldToEventLoop();
+              }
+            }
+            entries.push({ uri, rel, normPath: path.normalize(uri.fsPath), scan });
+          } catch {
+            // file disappeared or unreadable
+          }
+        }
+        if (!chunkHadRead) await yieldToEventLoop();
+        if (cold && this._view && found.length > 0) {
+          const now = Date.now();
+          if (now - lastProgressAt >= 200) {
+            lastProgressAt = now;
+            const done = Math.min(i + statBatch, found.length);
+            this._view.message = `Scanning local Markdown files (${done} / ${found.length}) — stays on this computer…`;
+          }
+        }
+      }
+
+      let removedAny = false;
+      for (const key of this.scanCache.keys()) {
+        if (!activeKeys.has(key)) {
+          this.scanCache.delete(key);
+          removedAny = true;
+        }
+      }
+      const membershipChanged =
+        removedAny || activeKeys.size !== prevKeys.size || [...activeKeys].some((k) => !prevKeys.has(k));
+
+      // Fast no-op exit: if already scanned and zero files were added, removed, or modified, avoid recomputing
+      // O(N²) duplicate groups, rewriting workspaceState, flickering the tree, or re-running background enrichment.
+      if (this.everScanned && !anyUpdated && !membershipChanged) {
+        this.updateViewChrome();
+        log().info(`docs inbox: ${this.files.length} files unchanged (${Date.now() - started} ms)`);
+        return;
+      }
+
+      const gen = ++this.scanGen;
+      this.hydratedFromCache = false;
+      // Phase 1 (fast): in-memory .md link counts, mentions, and duplicate groups (no disk/repo-code scan yet)
+      this.applyEntries(entries);
+      this.everScanned = true;
+      this.scannedEvents.fire();
+      this.persistCache(entries, config.staleDays);
+      log().info(
+        `docs inbox: ${this.files.length} files (${cachedCount} cached, ${skippedLargeCount} oversized/over-budget skipped), ${this.dupes.length} duplicate groups, ${Date.now() - started} ms`,
+      );
+      this.redraw();
+
+      // Phase 2 (background): disk code-path checks + repo-wide trust/conflict analysis without blocking first paint
+      void this.enrichInBackground(entries, gen).catch((err) => {
+        log().warn(`docs inbox background enrichment failed: ${String(err)}`);
+      });
+    } finally {
+      if (this._view && (this.files.length > 0 || this.everScanned)) this.updateViewChrome();
     }
-
-    for (const key of this.scanCache.keys()) {
-      if (!activeKeys.has(key)) this.scanCache.delete(key);
-    }
-
-    const gen = ++this.scanGen;
-    this.hydratedFromCache = false;
-    // Phase 1 (fast): in-memory .md link counts, mentions, and duplicate groups (no disk/repo-code scan yet)
-    this.applyEntries(entries);
-    this.everScanned = true;
-    this.scannedEvents.fire();
-    this.persistCache(entries, config.staleDays);
-    log().info(
-      `docs inbox: ${this.files.length} files (${cachedCount} cached, ${skippedLargeCount} oversized/over-budget skipped), ${this.dupes.length} duplicate groups, ${Date.now() - started} ms`,
-    );
-    this.redraw();
-
-    // Phase 2 (background): disk code-path checks + repo-wide trust/conflict analysis without blocking first paint
-    void this.enrichInBackground(entries, gen).catch((err) => {
-      log().warn(`docs inbox background enrichment failed: ${String(err)}`);
-    });
   }
 
   /** Phase 2 background enrichment: checks missing code paths & trust doubts, then redraws if still current. */
@@ -494,9 +568,10 @@ export class DocsInbox implements vscode.TreeDataProvider<Node>, vscode.Disposab
     if (gen !== this.scanGen) return;
     const extraMissing = new Map<string, string[]>();
     const checkers = new Map<string, (candidate: string) => boolean>();
+    let pathCheckedFiles = 0;
     for (const e of entries) {
       if (gen !== this.scanGen) return;
-      if (e.uri.scheme !== "file") continue;
+      if (e.uri.scheme !== "file" || e.scan.facts.codePaths.length === 0) continue;
       const dir = path.dirname(e.uri.fsPath);
       const root = vscode.workspace.getWorkspaceFolder(e.uri)?.uri.fsPath ?? dir;
       let existsInRoot = checkers.get(root);
@@ -504,13 +579,10 @@ export class DocsInbox implements vscode.TreeDataProvider<Node>, vscode.Disposab
         existsInRoot = createPathChecker(root);
         checkers.set(root, existsInRoot);
       }
-      const repo = await repoFactsFor(e.uri).catch(() => undefined);
       for (const p of e.scan.facts.codePaths.slice(0, INTERNAL_LIMITS.pathChecksPerFile)) {
         if (gen !== this.scanGen) return;
         const exists =
           isUnchecked(p) ||
-          // fast in-memory check first before touching disk
-          (repo?.hasPath(p) ?? false) ||
           [
             ...pathCandidates(path.relative(root, dir), p).map((c) => path.resolve(root, c)),
             path.resolve(dir, p),
@@ -521,7 +593,7 @@ export class DocsInbox implements vscode.TreeDataProvider<Node>, vscode.Disposab
           extraMissing.set(e.uri.fsPath, list);
         }
       }
-      await yieldToEventLoop();
+      if ((++pathCheckedFiles & 15) === 0) await yieldToEventLoop();
     }
     if (gen !== this.scanGen) return;
 
@@ -555,13 +627,9 @@ export class DocsInbox implements vscode.TreeDataProvider<Node>, vscode.Disposab
     }
   }
 
-  /** Read / unread changed (notes): redraw without reading the files again. */
-  private redraw(): void {
-    this.files = this.files.map((f) => {
-      const readHash = this.notes.readHash(f.id);
-      const { readHash: _old, ...rest } = f;
-      return readHash !== undefined ? { ...rest, readHash } : rest;
-    });
+  /** Updates the TreeView's badge and top summary line from the current file list. */
+  private updateViewChrome(): void {
+    if (!this._view) return;
     // #45 quiet first run: the badge counts what the New and Changed groups list, not every never-opened file
     const now = Date.now();
     const baseline = this.memory?.get<number>(BASELINE_KEY);
@@ -570,17 +638,25 @@ export class DocsInbox implements vscode.TreeDataProvider<Node>, vscode.Disposab
         readState(f) === "changed" ||
         (!isArchivedPath(f.rel) && isNewDoc(f, now, INTERNAL_LIMITS.inboxNewDays, baseline)),
     ).length;
-    if (this.view) {
-      this.view.badge =
-        unread > 0
-          ? { value: unread, tooltip: `${unread} Markdown files new or changed since you read them` }
-          : undefined;
-      // #45: one line at the top instead of pop-ups — what was found, and the one thing to do
-      this.view.message = inboxSummary(
-        this.files.map((f) => f.rel),
-        this.files.filter((f) => f.facts.tasksOpen > 0).length,
-      );
-    }
+    this._view.badge =
+      unread > 0
+        ? { value: unread, tooltip: `${unread} Markdown files new or changed since you read them` }
+        : undefined;
+    // #45: one line at the top instead of pop-ups — what was found, and the one thing to do
+    this._view.message = inboxSummary(
+      this.files.map((f) => f.rel),
+      this.files.filter((f) => f.facts.tasksOpen > 0).length,
+    );
+  }
+
+  /** Read / unread changed (notes): redraw without reading the files again. */
+  private redraw(): void {
+    this.files = this.files.map((f) => {
+      const readHash = this.notes.readHash(f.id);
+      const { readHash: _old, ...rest } = f;
+      return readHash !== undefined ? { ...rest, readHash } : rest;
+    });
+    this.updateViewChrome();
     this.changed.fire();
   }
 
@@ -1290,4 +1366,4 @@ export class DocsInbox implements vscode.TreeDataProvider<Node>, vscode.Disposab
   }
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDate();

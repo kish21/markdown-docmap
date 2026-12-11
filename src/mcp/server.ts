@@ -9,16 +9,21 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import * as path from "node:path";
 import {
   checkDocTool,
+  conflictsTool,
   decisionsTool,
+  docsForCodeTool,
+  normalizeRelativeWorkspacePath,
   outlineTool,
   plansTool,
   questionsTool,
+  readingOrderTool,
   searchTool,
+  sectionTool,
   TOOLS,
   type ToolDoc,
   type ToolName,
 } from "../core/agent/tools";
-import { DEFAULT_CONFIG, INTERNAL_LIMITS } from "../core/config/config";
+import { DEFAULT_CONFIG, INTERNAL_LIMITS, INTERNAL_TIMINGS } from "../core/config/config";
 import { createMarkdownItEngine } from "../core/markdown/markdown-it-engine";
 
 const root = path.resolve(process.argv[2] ?? process.cwd());
@@ -26,7 +31,8 @@ const engine = createMarkdownItEngine();
 const SKIP = new Set(["node_modules", ".git", ".venv", "venv", "dist", "out", "build", "target", "vendor"]);
 const INCLUDE_DOT_DIRS = new Set([".github"]);
 const SAFE_ENV_FILE = /^\.env\.(?:example|sample|template)$/i;
-export const VERSION = "3.3.2";
+declare const __DOCMAP_VERSION__: string | undefined;
+export const VERSION: string = typeof __DOCMAP_VERSION__ === "string" ? __DOCMAP_VERSION__ : "3.4.3";
 
 function isSecretEnvPath(filePath: string): boolean {
   const base = path.basename(filePath);
@@ -46,14 +52,23 @@ function isWithinRoot(rootReal: string, targetPath: string): boolean {
   return !rel.startsWith("..") && !path.isAbsolute(rel);
 }
 
+export interface ScanResult {
+  readonly docs: ToolDoc[];
+  /** Number of Markdown files skipped because the file count or total byte budget was reached. */
+  readonly skipped: number;
+}
+
 /** Markdown files under the root (dependency, dot, and build folders skipped), capped by file count and total bytes. */
-export function listDocs(dir = root): ToolDoc[] {
+export function scanDocs(
+  dir = root,
+  maxFiles: number = INTERNAL_LIMITS.folderMapFiles,
+  maxBytes: number = INTERNAL_LIMITS.inboxTotalScanBytes,
+): ScanResult {
   const out: ToolDoc[] = [];
   const rootReal = realRootOf(dir);
   let totalBytes = 0;
+  let skipped = 0;
   const walk = (d: string) => {
-    if (out.length >= INTERNAL_LIMITS.folderMapFiles || totalBytes >= INTERNAL_LIMITS.inboxTotalScanBytes)
-      return;
     let entries: import("node:fs").Dirent[];
     try {
       entries = readdirSync(d, { withFileTypes: true });
@@ -61,8 +76,6 @@ export function listDocs(dir = root): ToolDoc[] {
       return;
     }
     for (const e of entries) {
-      if (out.length >= INTERNAL_LIMITS.folderMapFiles || totalBytes >= INTERNAL_LIMITS.inboxTotalScanBytes)
-        return;
       if (e.isSymbolicLink()) continue;
       const abs = path.join(d, e.name);
       if (e.isDirectory()) {
@@ -70,10 +83,17 @@ export function listDocs(dir = root): ToolDoc[] {
         if (e.name.startsWith(".") && !INCLUDE_DOT_DIRS.has(e.name)) continue;
         walk(abs);
       } else if (e.isFile() && /\.(md|markdown|mdc)$/i.test(e.name)) {
+        if (out.length >= maxFiles || totalBytes >= maxBytes) {
+          skipped++;
+          continue;
+        }
         const doc = readDoc(path.relative(dir, abs), dir, rootReal);
         if (doc) {
           const bytes = Buffer.byteLength(doc.text, "utf8");
-          if (totalBytes + bytes > INTERNAL_LIMITS.inboxTotalScanBytes) continue;
+          if (totalBytes + bytes > maxBytes) {
+            skipped++;
+            continue;
+          }
           totalBytes += bytes;
           out.push(doc);
         }
@@ -81,7 +101,24 @@ export function listDocs(dir = root): ToolDoc[] {
     }
   };
   walk(dir);
-  return out;
+  return { docs: out, skipped };
+}
+
+/** Markdown files under the root (dependency, dot, and build folders skipped), capped by file count and total bytes. */
+export function listDocs(dir = root): ToolDoc[] {
+  return scanDocs(dir).docs;
+}
+
+function withScanNotice(text: string, scan: ScanResult): string {
+  if (scan.skipped <= 0) return text;
+  const note = `\n\n_Note: workspace scan capped at ${scan.docs.length} docs (${scan.skipped} more Markdown file${scan.skipped === 1 ? "" : "s"} skipped by scan limit)._`;
+  const maxChars = INTERNAL_LIMITS.aiToolMaxChars;
+  if (text.length + note.length <= maxChars) return `${text.trimEnd()}${note}`;
+  const budget = Math.max(0, maxChars - note.length);
+  let cut = text.slice(0, budget);
+  const lastNl = cut.lastIndexOf("\n");
+  if (lastNl > budget * 0.5) cut = cut.slice(0, lastNl);
+  return `${cut.trimEnd()}${note}`;
 }
 
 /** One Markdown file under the root, by relative path — undefined outside it, symlink escape, secret .env, too big, or not Markdown. */
@@ -107,30 +144,85 @@ export function readDoc(file: string, dir = root, cachedRootReal?: string): Tool
 
 export function callTool(
   name: string,
-  args: { file?: unknown; query?: unknown },
+  args: { file?: unknown; query?: unknown; heading?: unknown },
   dir = root,
+  getScan?: () => ScanResult,
 ): { text: string; isError: boolean } {
   const now = Date.now();
   const tool = TOOLS.find((t) => t.name === name)?.name as ToolName | undefined;
   if (!tool) return { text: `Unknown tool: ${name}`, isError: true };
-  if (tool === "docmap_plans")
+  const loadScan = () => (getScan ? getScan() : scanDocs(dir));
+  if (tool === "docmap_plans") {
+    const scan = loadScan();
     return {
-      text: plansTool(listDocs(dir), now, DEFAULT_CONFIG.staleDays, INTERNAL_LIMITS.aiToolItems),
+      text: withScanNotice(
+        plansTool(scan.docs, now, DEFAULT_CONFIG.staleDays, INTERNAL_LIMITS.aiToolItems),
+        scan,
+      ),
       isError: false,
     };
-  if (tool === "docmap_open_questions") return { text: questionsTool(listDocs(dir), now), isError: false };
-  if (tool === "docmap_decisions") return { text: decisionsTool(listDocs(dir)), isError: false };
+  }
+  if (tool === "docmap_open_questions") {
+    const scan = loadScan();
+    return { text: withScanNotice(questionsTool(scan.docs, now), scan), isError: false };
+  }
+  if (tool === "docmap_decisions") {
+    const scan = loadScan();
+    return { text: withScanNotice(decisionsTool(scan.docs), scan), isError: false };
+  }
+  if (tool === "docmap_conflicts") {
+    const scan = loadScan();
+    return { text: withScanNotice(conflictsTool(scan.docs), scan), isError: false };
+  }
+  if (tool === "docmap_reading_order") {
+    const scan = loadScan();
+    return {
+      text: withScanNotice(readingOrderTool(scan.docs, now, DEFAULT_CONFIG.staleDays), scan),
+      isError: false,
+    };
+  }
   if (tool === "docmap_search") {
     const query = typeof args.query === "string" ? args.query : "";
     if (query.trim().length < 2) {
       return { text: "Search query must be at least 2 characters.", isError: true };
     }
-    return { text: searchTool(listDocs(dir), query), isError: false };
+    const scan = loadScan();
+    return { text: withScanNotice(searchTool(scan.docs, query), scan), isError: false };
+  }
+  if (tool === "docmap_docs_for_code") {
+    const rawFile = typeof args.file === "string" ? args.file : "";
+    const normalized = normalizeRelativeWorkspacePath(rawFile);
+    if (!normalized) {
+      return { text: `Invalid path "${rawFile}": pass a relative path inside the workspace.`, isError: true };
+    }
+    const abs = path.resolve(dir, normalized);
+    const lexicalRoot = path.resolve(dir);
+    const rootReal = realRootOf(dir);
+    if (!isWithinRoot(lexicalRoot, abs) || isSecretEnvPath(abs)) {
+      return { text: `Path "${rawFile}" is outside the workspace or refused.`, isError: true };
+    }
+    if (existsSync(abs)) {
+      try {
+        const real = realpathSync(abs);
+        if (!isWithinRoot(rootReal, real) || isSecretEnvPath(real)) {
+          return { text: `Path "${rawFile}" is outside the workspace or refused.`, isError: true };
+        }
+      } catch {
+        return { text: `Path "${rawFile}" is outside the workspace or refused.`, isError: true };
+      }
+    }
+    const scan = loadScan();
+    return { text: withScanNotice(docsForCodeTool(scan.docs, normalized), scan), isError: false };
   }
   const file = typeof args.file === "string" ? args.file : "";
   const doc = readDoc(file, dir);
   if (!doc) return { text: `No Markdown file "${file}" under ${dir}.`, isError: true };
   if (tool === "docmap_outline") return { text: outlineTool(doc, engine), isError: false };
+  if (tool === "docmap_section") {
+    const heading = typeof args.heading === "string" ? args.heading : "";
+    if (!heading.trim()) return { text: "Heading must not be empty.", isError: true };
+    return { text: sectionTool(doc, heading, engine), isError: false };
+  }
   const docDir = path.dirname(path.resolve(dir, doc.file));
   const lexicalRoot = path.resolve(dir);
   const rootReal = realRootOf(dir);
@@ -159,7 +251,7 @@ type Message = {
 };
 
 /** Answers one JSON-RPC message (undefined for a notification). */
-export function handle(msg: unknown, dir = root): object | undefined {
+export function handle(msg: unknown, dir = root, getScan?: () => ScanResult): object | undefined {
   if (!msg || typeof msg !== "object" || Array.isArray(msg)) {
     return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } };
   }
@@ -179,7 +271,7 @@ export function handle(msg: unknown, dir = root): object | undefined {
         capabilities: { tools: {} },
         serverInfo: { name: "docmap", version: VERSION },
         instructions:
-          "docmap reads this project's Markdown docs: plans, open questions, decisions, full-text search, outlines, and paths a doc names that no longer exist.",
+          "docmap reads this project's Markdown docs: plans, open questions, decisions, full-text search, outlines, single-section extraction, cross-doc conflicts, reading order, docs mentioning a code file, and paths a doc names that no longer exist.",
       });
     case "ping":
       return reply({});
@@ -194,8 +286,8 @@ export function handle(msg: unknown, dir = root): object | undefined {
       });
     case "tools/call": {
       const name = typeof m.params?.name === "string" ? m.params.name : "";
-      const args = (m.params?.arguments ?? {}) as { file?: unknown; query?: unknown };
-      const { text, isError } = callTool(name, args, dir);
+      const args = (m.params?.arguments ?? {}) as { file?: unknown; query?: unknown; heading?: unknown };
+      const { text, isError } = callTool(name, args, dir, getScan);
       return reply({ content: [{ type: "text", text }], isError });
     }
     default:
@@ -209,6 +301,14 @@ export function startStdio(dir = root): void {
   let chunks: Buffer[] = [];
   let bufferedBytes = 0;
   let oversized = false;
+  let scanCache: { result: ScanResult; at: number } | undefined;
+  const getScan = (): ScanResult => {
+    const now = Date.now();
+    if (scanCache && now - scanCache.at < INTERNAL_TIMINGS.mcpScanCacheMs) return scanCache.result;
+    const result = scanDocs(dir);
+    scanCache = { result, at: now };
+    return result;
+  };
 
   const processLine = (raw: Buffer) => {
     const line = raw.toString("utf8").replace(/\r$/, "");
@@ -222,7 +322,7 @@ export function startStdio(dir = root): void {
       );
       return;
     }
-    const out = handle(msg, dir);
+    const out = handle(msg, dir, getScan);
     if (out) process.stdout.write(`${JSON.stringify(out)}\n`);
   };
 

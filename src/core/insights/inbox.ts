@@ -95,7 +95,7 @@ export function age(ms: number): string {
 }
 
 const INSTRUCTION_NAMES =
-  /(?:^|\/)(?:agents\.md|claude\.md|gemini\.md|copilot-instructions\.md|\.cursorrules|[^/]+\.mdc)$/i;
+  /(?:^|\/)(?:agents\.md|claude\.md|gemini\.md|copilot-instructions\.md|\.cursorrules|\.windsurfrules|[^/]+\.mdc)$/i;
 /** Whether a workspace-relative path is an agent instruction file. */
 export function isInstructionFile(path: string): boolean {
   return (
@@ -104,6 +104,9 @@ export function isInstructionFile(path: string): boolean {
     /(?:^|\/)\.github\/instructions\//i.test(path)
   );
 }
+
+/** Cursor rule files under `.cursor/rules/` are shown in Agent instructions without exposing other dot-folders. */
+const CURSOR_RULE_FILE = /(?:^|\/)\.cursor\/rules\/.*\.(?:md|markdown|mdc)$/i;
 
 /**
  * Folders whose Markdown is not the user's docs: dependencies, build output, and tool copies — VS Code's test
@@ -161,6 +164,7 @@ export function isLeftOut(relPath: string, rules: FolderRules): boolean {
   const folders = p.split("/").slice(0, -1);
   if (folders.length === 0) return false;
   if (rules.skip.some((e) => folderMatches(folders, e))) return true;
+  if (CURSOR_RULE_FILE.test(p)) return false;
   const dotIndex = folders.findIndex((f) => f.startsWith(".") && f !== "." && f !== "..");
   if (dotIndex === -1) return false;
   return !rules.include.some(

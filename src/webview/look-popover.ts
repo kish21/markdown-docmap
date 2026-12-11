@@ -245,9 +245,22 @@ export function createLookControl(options: {
     for (const [w, b] of widthButtons) b.setAttribute("aria-pressed", String(state.lineWidth === w));
   };
 
+  const clampToViewport = () => {
+    pop.style.left = "0px";
+    pop.style.right = "auto";
+    const pad = 8;
+    const vw = window.innerWidth;
+    const rect = pop.getBoundingClientRect();
+    let dx = 0;
+    if (rect.right > vw - pad) dx = vw - pad - rect.right;
+    if (rect.left + dx < pad) dx = pad - rect.left;
+    if (dx !== 0) pop.style.left = `${Math.round(dx)}px`;
+  };
+
   const setOpen = (open: boolean, focusTrigger = false) => {
     pop.hidden = !open;
     trigger.setAttribute("aria-expanded", String(open));
+    if (open) clampToViewport();
     if (!open && focusTrigger) trigger.focus();
   };
 

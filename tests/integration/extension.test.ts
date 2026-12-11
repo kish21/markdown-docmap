@@ -1192,6 +1192,7 @@ suite("3.0 — named formats: the team's format wins", () => {
     try {
       const result = await vscode.commands.executeCommand<{ files: string[]; section: string }>(
         "docmap.writeDocMap",
+        { confirm: false },
       );
       assert.deepStrictEqual(result?.files, ["AGENTS.md", "CLAUDE.md"]);
       assert.ok(
@@ -1225,8 +1226,8 @@ suite("3.0 — named formats: the team's format wins", () => {
       await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
       await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
       await vscode.commands.executeCommand("workbench.action.closeAllEditors");
-      for (const f of ["AGENTS.md", "CLAUDE.md"])
-        await vscode.workspace.fs.delete(vscode.Uri.file(path.join(root(), f))).then(
+      for (const f of ["AGENTS.md", "CLAUDE.md", "docs/templates"])
+        await vscode.workspace.fs.delete(vscode.Uri.file(path.join(root(), f)), { recursive: true }).then(
           () => undefined,
           () => undefined,
         );

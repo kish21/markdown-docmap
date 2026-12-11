@@ -58,7 +58,30 @@ const VERSION_PACKAGE: Record<string, string> = {
   vite: "vite",
 };
 
+const FENCE_OPEN = /^\s{0,3}(`{3,}|~{3,})/;
+const FENCE_CLOSE = /^\s{0,3}(`{3,}|~{3,})\s*$/;
+
+function stripFencedBlocks(text: string): string {
+  const kept: string[] = [];
+  let fence: string | undefined;
+  for (const line of text.split(/\r?\n/)) {
+    if (fence !== undefined) {
+      const close = FENCE_CLOSE.exec(line)?.[1];
+      if (close && close[0] === fence[0] && close.length >= fence.length) fence = undefined;
+      continue;
+    }
+    const open = FENCE_OPEN.exec(line)?.[1];
+    if (open) {
+      fence = open;
+      continue;
+    }
+    kept.push(line);
+  }
+  return kept.join("\n");
+}
+
 export function claimsIn(text: string): Claim[] {
+  const prose = stripFencedBlocks(text);
   const out: Claim[] = [];
   const seen = new Set<string>();
   const add = (c: Claim) => {
@@ -68,7 +91,7 @@ export function claimsIn(text: string): Claim[] {
       out.push(c);
     }
   };
-  for (const m of text.matchAll(CODE)) {
+  for (const m of prose.matchAll(CODE)) {
     const code = (m[1] ?? "").trim();
     if (/^https?:|^[a-z]+:\/\//i.test(code)) continue;
     if (/^(?:npm|pnpm|yarn|bun)\s+run\s*$/.test(code)) continue; // a bare `npm run`: names no script
@@ -87,7 +110,7 @@ export function claimsIn(text: string): Claim[] {
     else if (CLASSNAME.test(code)) add({ kind: "symbol", value: code });
     else if (ENV.test(code)) add({ kind: "env", value: ENV.exec(code)?.[1] ?? "" });
   }
-  for (const m of text.matchAll(VERSION)) {
+  for (const m of prose.matchAll(VERSION)) {
     const pkg = VERSION_PACKAGE[(m[1] ?? "").toLowerCase()];
     const year = /^(19|20)\d\d$/.test(m[2] ?? ""); // "TypeScript 2026 comparison": a year, not a version
     if (pkg && !year) add({ kind: "version", value: pkg, detail: m[2] ?? "" });

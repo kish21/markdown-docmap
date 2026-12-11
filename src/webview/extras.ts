@@ -253,6 +253,17 @@ function keyPointsStrip(prose: HTMLElement): void {
     );
     if (!snapshot) chips.append(button("Mark as read", "kp-read", "Forget these changes"));
   }
+  const pendingReviews =
+    (current.reviews?.length ?? 0) + (current.highlights?.filter((h) => Boolean(h.note)).length ?? 0);
+  if (!snapshot && pendingReviews > 0) {
+    chips.append(
+      button(
+        `✉ Send review to AI (${pendingReviews})`,
+        "kp-chip kp-send-review",
+        "Send your section marks and comments to your AI agent as one prompt",
+      ),
+    );
+  }
   // 3.3.0: compact quick-action bar — Look, Plans, Atlas, Compare, Browser icon, Questions icon, More (…)
   const lookState = {
     theme: current.look?.theme ?? "vscode",
@@ -294,10 +305,6 @@ function keyPointsStrip(prose: HTMLElement): void {
     t.append(el("span", "kp-switch"), document.createTextNode("Clean view"));
     t.dataset.on = String(!clean);
     actions.append(t);
-    if (current.inTab && !current.report)
-      actions.append(
-        button("✎ Source", "kp-source", "Switch this tab to the raw Markdown text (Ctrl+Alt+V)"),
-      );
     if (current.inTab && !current.report)
       actions.append(
         button("✎ Source", "kp-source", "Switch this tab to the raw Markdown text (Ctrl+Alt+V)"),
@@ -793,6 +800,9 @@ function onClick(event: MouseEvent): void {
   } else if (hit("kp-read")) {
     handled();
     post({ type: "markRead" });
+  } else if (hit("kp-send-review")) {
+    handled();
+    post({ type: "sendReview" });
   } else if (hit("kp-slides")) {
     handled();
     setSlides(true);

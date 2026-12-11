@@ -23,6 +23,22 @@ describe("claims", () => {
   it("ignores built-in commands, URLs and plain words", () => {
     expect(claimsIn("`npm install` `npm test` `https://x.dev/a/b.md` `true` `id`")).toEqual([]);
   });
+  it("ignores paths and claims inside fenced code blocks (including nested fences)", () => {
+    const md = [
+      "See `src/real.ts`.",
+      "````md",
+      "```ts",
+      "const p = `src/fake-in-code.ts`;",
+      "```",
+      "Still inside outer fence: `src/still-in-code.ts`",
+      "````",
+      "And Node 20 in prose.",
+    ].join("\n");
+    expect(claimsIn(md)).toEqual([
+      { kind: "path", value: "src/real.ts" },
+      { kind: "version", value: "node", detail: "20" },
+    ]);
+  });
 });
 
 describe("mismatches against the repo", () => {
@@ -79,6 +95,26 @@ describe("conflicts between docs", () => {
     ]);
     expect(c?.fact.shown).toBe("2026-12-01");
     expect(c?.other.value).toBe("2026-11-20");
+  });
+
+  it("skips YAML frontmatter and fenced code blocks when extracting key facts", () => {
+    const md = [
+      "---",
+      "ContentId: abc-123",
+      "PageTitle: Guide A",
+      "---",
+      "# Guide A",
+      "",
+      "Timeout: 30 s",
+      "",
+      "```ts",
+      "const opts = {",
+      "  token: CancellationToken,",
+      "  family: 'gpt-4o',",
+      "};",
+      "```",
+    ].join("\n");
+    expect(keyFacts(md).map((f) => `${f.key}=${f.value}`)).toEqual(["timeout=30 s"]);
   });
 
   it("owner report 2026-11-17: only related docs are compared — linked either way, or the same title", () => {

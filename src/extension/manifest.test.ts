@@ -55,15 +55,9 @@ describe("extension manifest", () => {
 
   it("#48: settings are grouped, rarely changed ones under Advanced; the typing delay is no longer a setting", () => {
     const sections = manifest.contributes.configuration as { title: string; properties: object }[];
-    expect(sections.map((s) => s.title)).toEqual([
-      "All-in-One Markdown Viewer",
-      "Reading look",
-      "Docs Inbox",
-      "AI",
-      "Advanced",
-    ]);
+    expect(sections.map((s) => s.title)).toEqual(["docmap", "Reading look", "Docs Inbox", "AI", "Advanced"]);
     const keys = (title: string) => Object.keys(sections.find((s) => s.title === title)?.properties ?? {});
-    expect(keys("All-in-One Markdown Viewer")).toEqual([
+    expect(keys("docmap")).toEqual([
       "docmap.openPreviewByDefault",
       "docmap.readingTools",
       "docmap.writingHelpers",

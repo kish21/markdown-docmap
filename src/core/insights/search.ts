@@ -14,6 +14,7 @@ export interface DocMatch {
 }
 
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
+const FENCE_CLOSE = /^\s{0,3}(`{3,}|~{3,})\s*$/;
 const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const SNIPPET = 120;
 
@@ -28,9 +29,21 @@ export function searchDoc(text: string, query: string, max: number): DocMatch[] 
   const lines = text.split(/\r?\n/);
   for (let i = 0; i < lines.length && out.length < max; i++) {
     const line = lines[i] ?? "";
-    const f = FENCE.exec(line)?.[1];
-    if (f && (!fence || f[0] === fence[0])) fence = fence ? undefined : f;
-    const h = fence || f ? undefined : HEADING.exec(line);
+    let isFenceLine = false;
+    if (fence !== undefined) {
+      const close = FENCE_CLOSE.exec(line)?.[1];
+      if (close && close[0] === fence[0] && close.length >= fence.length) {
+        fence = undefined;
+        isFenceLine = true;
+      }
+    } else {
+      const open = FENCE.exec(line)?.[1];
+      if (open) {
+        fence = open;
+        isFenceLine = true;
+      }
+    }
+    const h = fence || isFenceLine ? undefined : HEADING.exec(line);
     if (h) {
       const level = h[1]?.length ?? 1;
       while (levels.length && (levels[levels.length - 1] ?? 0) >= level) {

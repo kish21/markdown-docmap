@@ -11,7 +11,9 @@ interface VirtualFile {
 
 const mocks = vi.hoisted(() => {
   const files = new Map<string, VirtualFile>();
-  const findFiles = vi.fn(async () => [...files.values()].map((f) => f.uri));
+  const findFiles = vi.fn(async (_include?: unknown, _exclude?: unknown, _max?: unknown) =>
+    [...files.values()].map((f) => f.uri),
+  );
   const stat = vi.fn(async (uri: { fsPath: string }) => {
     const f = files.get(uri.fsPath);
     if (!f) throw new Error(`ENOENT: ${uri.fsPath}`);
@@ -473,5 +475,73 @@ describe("#55 DocsInbox home(), atlasGraph(), and planRows() bounded I/O and cac
     expect(mocks.lastAuthors).toHaveBeenCalledTimes(1);
     expect(mocks.lastAuthor).not.toHaveBeenCalled();
     inbox.dispose();
+  });
+
+  it("shows reassuring local progress message during scan, hydrates view chrome immediately, and skips no-op rescans", async () => {
+    for (let i = 0; i < 5; i++) {
+      addDoc(
+        `docs/doc-${i}.md`,
+        `# Plain Doc ${i}\n\nSimple notes with no code claims.\n`,
+        1_700_000_000_000 + i,
+      );
+    }
+    const store = new Map<string, unknown>();
+    const memory = {
+      keys: () => [...store.keys()],
+      get: <T>(key: string) => store.get(key) as T | undefined,
+      update: vi.fn(async (key: string, value: unknown) => {
+        if (value === undefined) store.delete(key);
+        else store.set(key, value);
+      }),
+    };
+
+    const messages: (string | undefined)[] = [];
+    const makeView = () => {
+      let msg: string | undefined;
+      return {
+        get message() {
+          return msg;
+        },
+        set message(v: string | undefined) {
+          msg = v;
+          messages.push(v);
+        },
+        badge: undefined as unknown,
+        visible: true,
+      };
+    };
+
+    const inbox = new DocsInbox(makeNotes(), memory as never);
+    inbox.view = makeView() as never;
+    const treeChanges = vi.fn();
+    inbox.onDidChangeTreeData(treeChanges);
+
+    await inbox.scan();
+    // 1. findFiles received an explicit exclude glob (not undefined)
+    expect(typeof mocks.findFiles.mock.calls[0]?.[1]).toBe("string");
+    expect(String(mocks.findFiles.mock.calls[0]?.[1])).toContain("node_modules");
+    // 2. Showed reassuring local scanning message before final summary
+    expect(messages[0]).toContain("Scanning local Markdown files");
+    expect(messages[messages.length - 1]).toContain("Found 5 docs");
+
+    // 3. No-op rescan with unchanged files does not re-fire tree redraw or rewrite cache
+    treeChanges.mockClear();
+    memory.update.mockClear();
+    await inbox.scan();
+    expect(treeChanges).not.toHaveBeenCalled();
+    expect(memory.update).not.toHaveBeenCalled();
+
+    // 4. Plain docs without claims never trigger repoFactsFor()
+    await new Promise((r) => setTimeout(r, 20));
+    expect(mocks.repoFactsFor).not.toHaveBeenCalled();
+
+    inbox.dispose();
+
+    // 5. Hydrating from cache immediately populates view.message when view is attached
+    const hydrated = new DocsInbox(makeNotes(), memory as never);
+    const hydratedView = makeView();
+    hydrated.view = hydratedView as never;
+    expect(hydratedView.message).toContain("Found 5 docs");
+    hydrated.dispose();
   });
 });

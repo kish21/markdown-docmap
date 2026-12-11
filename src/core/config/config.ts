@@ -2,6 +2,7 @@ import type { InferHeadings } from "../markdown/reading-rules";
 import type { LineWidth, ReadingTheme } from "../protocol/messages";
 
 export type AgentTarget = "auto" | "clipboard";
+export type ProjectAudience = "ask" | "solo" | "team";
 
 /** Typed settings for docmap. Every tunable lives here — never as a literal elsewhere. */
 export interface DocmapConfig {
@@ -51,6 +52,8 @@ export interface DocmapConfig {
   readonly skipFolders: readonly string[];
   /** #44: dot-folders every doc list keeps after all. */
   readonly includeFolders: readonly string[];
+  /** Who this project is for — tailors the "New doc from template" menu ("ask" asks once on first open). */
+  readonly projectAudience: ProjectAudience;
 }
 
 export const DEFAULT_CONFIG: DocmapConfig = {
@@ -80,6 +83,7 @@ export const DEFAULT_CONFIG: DocmapConfig = {
   skipFolders: [],
   // .github holds the project's own docs (contributing, Copilot instructions); other dot-folders are tool files (#44)
   includeFolders: [".github"],
+  projectAudience: "ask",
 };
 
 const THEMES: readonly ReadingTheme[] = [
@@ -142,6 +146,10 @@ export function resolveConfig(raw: Partial<Record<keyof DocmapConfig, unknown>>)
     liveBrowser: typeof raw.liveBrowser === "boolean" ? raw.liveBrowser : DEFAULT_CONFIG.liveBrowser,
     skipFolders: folderList(raw.skipFolders, DEFAULT_CONFIG.skipFolders),
     includeFolders: folderList(raw.includeFolders, DEFAULT_CONFIG.includeFolders),
+    projectAudience:
+      raw.projectAudience === "ask" || raw.projectAudience === "solo" || raw.projectAudience === "team"
+        ? raw.projectAudience
+        : DEFAULT_CONFIG.projectAudience,
   };
 }
 
@@ -197,6 +205,14 @@ export const INTERNAL_TIMINGS = {
   repoFactsDebounceMs: 3000,
   /** #56 Maximum edit-to-render debounce for large files (ms). */
   maxUpdateDebounceMs: 1500,
+  /** AI level 1: give up if the model does not start or sends no chunk for this long (ms). */
+  aiStallTimeoutMs: 30_000,
+  /** AI level 1: maximum total time for one streamed answer before stopping it (ms). */
+  aiTotalTimeoutMs: 180_000,
+  /** AI level 1: minimum gap between page rewrites while streaming chunks (ms). */
+  aiFlushGapMs: 250,
+  /** MCP server: how long a stdio session reuses a directory scan before re-reading disk (ms). */
+  mcpScanCacheMs: 2000,
 } as const;
 
 /** Internal bounds (not settings): memory a panel may hold. */
@@ -279,7 +295,27 @@ export const INTERNAL_LIMITS = {
   aiContextBytes: 60_000,
   aiFileBytes: 20_000,
   /** AI level 2: most rows / items a tool returns to an agent. */
-  aiToolItems: 200,
+  aiToolItems: 50,
+  /** AI level 2: max characters any single agent tool reply may return (~3k tokens). */
+  aiToolMaxChars: 12_000,
+  /** AI level 2: max open questions returned by `docmap_open_questions` (and per file once truncated). */
+  aiToolQuestions: 50,
+  aiToolQuestionsPerFile: 5,
+  /** AI level 2: max decisions returned by `docmap_decisions`. */
+  aiToolDecisions: 60,
+  /** AI level 2: max search matches returned by `docmap_search` (per doc and total). */
+  aiToolSearchPerDoc: 10,
+  aiToolSearchTotal: 50,
+  /** AI level 2: max conflicts, distinct values per conflict, and files per value in `docmap_conflicts`. */
+  aiToolConflicts: 30,
+  aiToolConflictValues: 4,
+  aiToolConflictFilesPerValue: 3,
+  /** AI level 2: max missing paths listed by `docmap_check_doc`. */
+  aiToolCheckPaths: 50,
+  /** AI level 2: max docs, mentions per doc, and snippet length returned by `docmap_docs_for_code`. */
+  aiToolMentionDocs: 50,
+  aiToolMentionsPerDoc: 5,
+  aiToolMentionSnippetChars: 160,
   /** Highlights kept per file. */
   highlightsPerFile: 200,
   /** #56 Files above this size scale edit debounce up linearly until `debounceScaleMaxBytes` (bytes). */

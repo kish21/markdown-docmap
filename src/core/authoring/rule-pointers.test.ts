@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import { POINTER_TARGETS, pointerSteps } from "./rule-pointers";
 
 describe("rule-file pointers", () => {
-  it("missing files are created with the pointer", () => {
+  it("missing files are created with the pointer (Claude, Copilot, Gemini, Cursor, Windsurf)", () => {
     const steps = pointerSteps(() => undefined);
-    expect(steps.map((s) => s.kind)).toEqual(["create", "create", "create"]);
+    expect(steps.map((s) => s.kind)).toEqual(["create", "create", "create", "create", "create"]);
     const claude = steps[0];
     expect(claude?.kind === "create" && claude.text).toContain("@AGENTS.md");
+    const cursor = steps.find((s) => s.target.path === ".cursor/rules/agents.mdc");
+    expect(cursor?.kind === "create" && cursor.text).toContain("alwaysApply: true");
+    const windsurf = steps.find((s) => s.target.path === ".windsurfrules");
+    expect(windsurf?.kind === "create" && windsurf.text).toContain("AGENTS.md");
   });
 
   it("an existing file is never replaced: one marked line is added at the end, text kept", () => {
