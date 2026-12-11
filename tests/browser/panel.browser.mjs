@@ -3113,7 +3113,7 @@ Words.
   await page.waitForSelector(".kp-look");
 
   await check(
-    "3.3.0: quick-action top bar renders on a minimal doc (Look, Plans, Atlas, Compare, Browser, Questions, More)",
+    "3.3.0: quick-action top bar renders on a minimal doc (Look, Clean, Source, Plans, Atlas, Compare, Browser, Questions, More)",
     async () => {
       const controls = await page.$$eval(".kp-actions > :is(.kp-look-wrap, button)", (els) =>
         els.map((e) => e.className.split(" ")[0]),
@@ -3121,6 +3121,7 @@ Words.
       assert.deepEqual(controls, [
         "kp-look-wrap",
         "kp-clean",
+        "kp-source",
         "kp-plans",
         "kp-atlas",
         "kp-compare",
