@@ -32,7 +32,7 @@ const SKIP = new Set(["node_modules", ".git", ".venv", "venv", "dist", "out", "b
 const INCLUDE_DOT_DIRS = new Set([".github"]);
 const SAFE_ENV_FILE = /^\.env\.(?:example|sample|template)$/i;
 declare const __DOCMAP_VERSION__: string | undefined;
-export const VERSION: string = typeof __DOCMAP_VERSION__ === "string" ? __DOCMAP_VERSION__ : "3.4.3";
+export const VERSION: string = typeof __DOCMAP_VERSION__ === "string" ? __DOCMAP_VERSION__ : "3.4.4";
 
 function isSecretEnvPath(filePath: string): boolean {
   const base = path.basename(filePath);

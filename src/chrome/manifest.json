@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "docmap — Markdown Outline & Reader",
-  "version": "3.4.3",
+  "version": "3.4.4",
   "description": "Read local & GitHub Markdown with an outline, Clean View, Slides, AI review highlights & Mermaid. Free, offline, private.",
   "icons": {
     "16": "icons/icon128.png",

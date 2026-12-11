@@ -1,5 +1,11 @@
 # What's new
 
+## 3.4.4 — Security update for diagrams
+
+- **Security:** updates DOMPurify, which the Mermaid diagram library uses to clean diagram output, to 3.5.1. It fixes a known issue (GHSA-hrxw-jjj6-2g2j) in the version 3.4.3 shipped with, in both the VS Code and the Chrome extension.
+- **Build tools:** updates cross-spawn and minimatch, used only by docmap's own tests and packaging (not shipped to you), to fixed versions.
+- No other changes from 3.4.3.
+
 ## 3.4.3 — Docs for a code file (agent tool), template hints for agents & a calmer Quick Launch
 
 - **New agent tool `docmap_docs_for_code`:** give it a code file and your agent gets the docs that mention it, with line numbers and snippets. It's the same answer as "Docs That Mention This File" in VS Code, so agents see the design doc before they change the code. docmap's agent tools are now 10.

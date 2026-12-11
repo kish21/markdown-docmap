@@ -107,7 +107,7 @@ describe("docmap-mcp stdio binary e2e", () => {
     expect(byId.get(1)?.result).toMatchObject({
       protocolVersion: "2024-11-05",
       capabilities: { tools: {} },
-      serverInfo: { name: "docmap", version: "3.4.3" },
+      serverInfo: { name: "docmap", version: "3.4.4" },
     });
 
     // 2. tools/list
@@ -250,7 +250,7 @@ describe("docmap-mcp stdio binary e2e", () => {
 
     // CLI flags: --version, --help, --print-skill (strictly read-only: no writeFileSync in bundle)
     const ver = execFileSync(process.execPath, [binPath, "--version"], { encoding: "utf8" });
-    expect(ver.trim()).toBe("docmap-mcp 3.4.3");
+    expect(ver.trim()).toBe("docmap-mcp 3.4.4");
     const help = execFileSync(process.execPath, [binPath, "--help"], { encoding: "utf8" });
     expect(help).toContain("--print-skill");
     expect(help).toContain("docmap_section");

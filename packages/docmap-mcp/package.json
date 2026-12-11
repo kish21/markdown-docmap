@@ -1,6 +1,6 @@
 {
   "name": "docmap-mcp",
-  "version": "3.4.3",
+  "version": "3.4.4",
   "description": "Local stdio MCP server and agent skill for reading Markdown docs (plans, open questions, decisions, full-text search, outlines, repo path checks) — zero runtime dependencies, zero network, zero telemetry.",
   "license": "MIT",
   "type": "module",
