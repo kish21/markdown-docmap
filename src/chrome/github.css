@@ -243,6 +243,13 @@ html[data-color-mode="dark"] {
   background: var(--dm-gh-bg);
   border: 1px solid var(--dm-gh-border);
   border-radius: 6px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
+.dm-gh-ai-menu.dm-gh-ai-menu--below {
+  top: calc(100% + 4px);
+  bottom: auto;
 }
 
 .dm-gh-ai-item {

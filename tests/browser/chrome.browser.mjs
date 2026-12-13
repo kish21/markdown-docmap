@@ -31,13 +31,13 @@ console.log("Chrome MV3 extension tests (dist-chrome/)");
 
 // ---------- 1. Bundle & Manifest V3 integrity ----------
 await check(
-  "MV3 manifest.json is valid, version 3.3.2, zero permissions, popup wired, zero .map files",
+  "MV3 manifest.json is valid, same version as package.json, zero permissions, popup wired, zero .map files",
   async () => {
     const manifestPath = join(distChrome, "manifest.json");
     assert.ok(existsSync(manifestPath), "dist-chrome/manifest.json missing — run npm run build:chrome");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
     assert.equal(manifest.manifest_version, 3);
-    assert.equal(manifest.version, "3.3.2");
+    assert.equal(manifest.version, JSON.parse(readFileSync("package.json", "utf8")).version);
     assert.ok(
       typeof manifest.description === "string" && manifest.description.length <= 132,
       `manifest.description must be <= 132 chars for Chrome Web Store (got ${manifest.description?.length})`,

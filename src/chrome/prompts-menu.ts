@@ -137,6 +137,9 @@ export function createPromptMenu(options: PromptMenuOptions): {
   const setOpen = (open: boolean, focusTrigger = false) => {
     if (open) populateMenu();
     menu.hidden = !open;
+    // A menu that opens upward (GitHub sidebar) flips below its button when the window has no room above it
+    menu.classList.remove(`${prefix}-menu--below`);
+    if (open && menu.getBoundingClientRect().top < 0) menu.classList.add(`${prefix}-menu--below`);
     trigger.setAttribute("aria-expanded", String(open));
     if (!open && focusTrigger) trigger.focus();
   };

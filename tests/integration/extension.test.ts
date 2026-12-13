@@ -366,21 +366,19 @@ suite("M3 — three ways to open the map", () => {
     assert.strictEqual(mapTabs().length, 1, "one map per file");
   });
 
-  test("with the file's tab closed, a click in the map opens the file again (beside the map)", async () => {
+  test("3.3.3: with the file's tab closed, a click in the map does not force the raw file open", async () => {
     const { editor, panel } = await openMap("product.md");
     await until("render", () => rendered(panel));
     await vscode.window.showTextDocument(editor.document, editor.viewColumn);
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
-    await until(
-      "file tab closed",
-      () => !vscode.window.visibleTextEditors.some((e) => e.document === editor.document),
-    );
+    const shown = () =>
+      vscode.window.visibleTextEditors.some(
+        (e) => e.document.uri.toString() === editor.document.uri.toString(),
+      );
+    await until("file tab closed", () => !shown());
+    // the click is handled in full before receive() resolves; the map scrolls itself, the raw text stays closed
     await panel.receive({ type: "jump", docVersion: editor.document.version, line: 135 });
-    await until(
-      "file shown again",
-      () => vscode.window.activeTextEditor?.document.uri.toString() === editor.document.uri.toString(),
-    );
-    assert.strictEqual(activeLine(), 135);
+    assert.strictEqual(shown(), false, "the raw file was opened beside the map");
   });
 
   test("0.0.11: a click in the map of a closed file opens the file again, at the heading", async () => {
@@ -997,7 +995,7 @@ suite("3.0 — new doc from template", () => {
         text,
         /^---\nowner:\nstatus: draft\ncreated: \d{4}-\d{2}-\d{2}\n---\n\n# Template Check\n/,
       );
-      assert.ok(text.includes("## Rollback"), text);
+      assert.ok(text.includes("## Rollout and rollback"), text);
       assert.strictEqual(vscode.window.activeTextEditor?.document.uri.toString(), created.toString());
       // a second run with the same title opens the file as it is
       await vscode.workspace.fs.writeFile(created, new TextEncoder().encode("# Mine\n"));
@@ -1094,7 +1092,11 @@ suite("3.0 — named formats: the team's format wins", () => {
         path.normalize(here.fsPath).toLowerCase(),
       );
       const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(created));
-      assert.match(text, /^---\nowner:/, "the full template has front matter");
+      assert.match(
+        text,
+        /^---\nstatus: proposed\ndate: \d{4}-\d{2}-\d{2}\ndecision-makers:\n---\n\n# Use Kafka\n/,
+        "the full template has MADR 4.0 front matter",
+      );
       assert.ok(text.includes("## Considered Options"), text);
     } finally {
       await vscode.commands.executeCommand("workbench.action.closeAllEditors");
