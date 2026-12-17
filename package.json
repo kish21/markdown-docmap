@@ -1212,7 +1212,7 @@
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "lefthook": "2.2.2",
-    "mermaid": "12.3.0",
+    "mermaid": "12.4.1",
     "playwright-core": "1.65.1",
     "svg2ttf": "6.1.0",
     "svgicons2svgfont": "16.0.0",
